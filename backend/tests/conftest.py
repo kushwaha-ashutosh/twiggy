@@ -8,6 +8,9 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
+from app.db import SessionFactory  # noqa: E402
+from scripts.seed import load_catalogue_files, seed_catalogue  # noqa: E402
+
 
 @pytest.fixture
 def app():
@@ -23,3 +26,10 @@ def app():
 def client(app) -> TestClient:
     with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
         yield test_client
+
+
+@pytest.fixture
+async def seeded_catalogue():
+    async with SessionFactory() as session:
+        await seed_catalogue(session, load_catalogue_files())
+        yield session
