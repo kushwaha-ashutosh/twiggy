@@ -1,0 +1,40 @@
+# Python environments
+.venv/
+venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Logs and temporary files
+*.log
+*.tmp
+backend/scripts/check_db_tmp.py
+
+# IDE and editor
+.idea/
+.vscode/*.local.json
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Deployment-generated files
+.vercel/
