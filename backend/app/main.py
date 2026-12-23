@@ -50,7 +50,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(StarletteHTTPException, http_error_handler)
     app.add_exception_handler(Exception, unexpected_error_handler)
     app.include_router(api_router, prefix="/api")
-    app.mount(current_settings.mcp_path, mcp_server.streamable_http_app())
+    # The SDK app already owns the configured streamable HTTP path (`/mcp`).
+    # Add it as a direct route instead of mounting it at `/mcp`; mounting would
+    # prefix the SDK route and expose `/mcp/mcp`.
+    app.add_route(
+        current_settings.mcp_path,
+        mcp_server.streamable_http_app(),
+        methods=["POST"],
+    )
     return app
 
 

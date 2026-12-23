@@ -31,12 +31,14 @@ jobs:
         with:
           version: "0.13.9"
       - run: uv sync --project backend --locked
-      - run: uv run --project backend ruff check app tests scripts
-      - run: uv run --project backend pytest
+      - run: uv run --locked ruff check app tests scripts
+        working-directory: backend
+      - run: uv run --locked pytest
+        working-directory: backend
         env:
           APP_ENV: test
           DATABASE_URL: postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy
-      - run: uv run --project backend alembic -c alembic.ini upgrade head
+      - run: uv run --locked alembic -c alembic.ini upgrade head
         working-directory: backend
         env:
           APP_ENV: test
