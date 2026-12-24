@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+**/.env
+**/.env.*
+**/__pycache__
+**/*.py[cod]
+backend/.venv
+backend/tests
+frontend
+*.log
+logs

@@ -1,9 +1,9 @@
 # Twiggy Genie
 
-Slice 0 provides the reproducible FastAPI/React/PostgreSQL runtime baseline,
-the immutable Alembic baseline migration, the Streamable HTTP MCP transport at
-`/mcp`, and the original-intent evaluation harness. Business features are
-introduced in later slices.
+The current repository contains the verified FastAPI/React/PostgreSQL runtime,
+incremental Alembic migrations, authenticated discovery and Streamable HTTP
+MCP transport at `/mcp`. Deployment preparation for this stage is documented
+separately; later commerce features remain out of scope.
 
 ## Local setup
 
@@ -28,8 +28,14 @@ uv run --locked python .\run_server.py
 ```
 
 The health endpoint is `http://127.0.0.1:8000/api/health` and the MCP endpoint
-is exactly `http://127.0.0.1:8000/mcp`. The MCP transport is unauthenticated in
-Slice 0; bearer authentication is introduced with the identity slice.
+is exactly `http://127.0.0.1:8000/mcp`. MCP and discovery require a valid bearer
+token in the current implementation.
+
+## Deployment
+
+The Stage 2C deployment procedure and its current verification status are in
+[`DEPLOYMENT.md`](./DEPLOYMENT.md). It prepares Render, Neon and Vercel without
+committing runtime credentials.
 
 ## Verification
 
@@ -44,5 +50,5 @@ Set-Location ..
 uv run --project backend python backend\scripts\run_evals.py
 ```
 
-The evaluation command validates the unchanged 40-intent fixture and reports
-`NOT_RUN` until a later slice provides real application observations.
+The evaluation command validates the unchanged 40-intent fixture against the
+current deterministic application observations.
