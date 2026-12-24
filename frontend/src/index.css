@@ -36,4 +36,13 @@ a { color: #28734d; font-weight: 600; }
 .checkbox input { width: auto; }
 .two-column { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 .topbar { align-items: start; display: flex; justify-content: space-between; gap: 1rem; }
+.topbar-actions { display: flex; gap: .5rem; }
 .profile-summary { margin: 1.5rem 0; }
+.discovery-shell { max-width: 68rem; }
+.search-panel, .menu-panel { display: grid; gap: 1rem; margin: 1.5rem 0; }
+.restaurant-card { margin: 1rem 0; }
+.restaurant-card h2, .menu-panel h2 { margin: .2rem 0; }
+.results { display: grid; gap: 1rem; }
+.dish-list { display: grid; gap: .6rem; list-style: none; margin: 1rem 0 0; padding: 0; }
+.dish { align-items: center; border-top: 1px solid #edf1ed; display: flex; justify-content: space-between; gap: 1rem; padding-top: .6rem; }
+.dish-disabled { color: #8f3b3b; }

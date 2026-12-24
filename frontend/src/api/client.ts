@@ -34,6 +34,65 @@ export type RegistrationRequest = {
   budget: number;
 };
 
+export type VegType = "veg" | "egg" | "nonveg";
+
+export type DishDiscovery = {
+  dish_id: string;
+  restaurant_id: string;
+  name: string;
+  veg_type: VegType;
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  prep_minutes: number;
+  rating: number;
+  eta_minutes: number;
+  eligible: boolean;
+  violations: string[];
+};
+
+export type RestaurantDiscovery = {
+  restaurant_id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  lat: number;
+  lng: number;
+  rating: number;
+  open_hours: string;
+  is_open: boolean;
+  price_band: number;
+  dishes: DishDiscovery[];
+};
+
+export type RestaurantSearchRequest = {
+  restaurant_id?: string;
+  city?: string;
+  cuisine?: string;
+  query?: string;
+  diet?: DietType;
+  veg_type?: VegType;
+  jain_friendly?: boolean;
+  allergens?: string[];
+  min_spice_level?: number;
+  max_spice_level?: number;
+  min_price?: number;
+  max_price?: number;
+  min_rating?: number;
+  max_eta_minutes?: number;
+  budget?: number;
+  quantity?: number;
+  limit?: number;
+  offset?: number;
+};
+
+export type RestaurantSearchResponse = { restaurants: RestaurantDiscovery[] };
+export type MenuResponse = {
+  restaurant: Omit<RestaurantDiscovery, "dishes">;
+  dishes: DishDiscovery[];
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -98,5 +157,18 @@ export const api = {
         Object.fromEntries(Object.entries(allowed).filter(([, value]) => value !== undefined)),
       ),
     }, token);
+  },
+  searchRestaurants(token: string, payload: RestaurantSearchRequest = {}) {
+    return request<RestaurantSearchResponse>("/api/restaurants/search", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }, token);
+  },
+  getMenu(token: string, restaurantId: string, limit = 25, offset = 0) {
+    return request<MenuResponse>(
+      `/api/restaurants/${encodeURIComponent(restaurantId)}/menu?limit=${limit}&offset=${offset}`,
+      {},
+      token,
+    );
   },
 };

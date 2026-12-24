@@ -39,7 +39,7 @@ export function Profile() {
   if (!profile) return <main className="shell"><p>Loading your profile…</p></main>;
   return (
     <main className="shell">
-      <header className="topbar"><div><p className="eyebrow">Twiggy Genie</p><h1>Your profile</h1></div><button className="secondary" onClick={logout}>Sign out</button></header>
+      <header className="topbar"><div><p className="eyebrow">Twiggy Genie</p><h1>Your profile</h1></div><div className="topbar-actions"><button className="secondary" onClick={() => { window.history.pushState({}, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); }}>Discover</button><button className="secondary" onClick={logout}>Sign out</button></div></header>
       <section className="card profile-summary"><p><strong>{profile.city}</strong> · {profile.diet}</p><p>{profile.address}</p><p className="muted">Coordinates: {profile.lat}, {profile.lng}{profile.is_estimated ? " (estimated city centre)" : ""}</p></section>
       <form className="card form-stack" onSubmit={submit}>
         <label>Default budget (INR)<input type="number" min="1" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} required /></label>

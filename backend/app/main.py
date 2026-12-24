@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from mcp.server.fastmcp import FastMCP
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
@@ -17,13 +16,13 @@ from app.errors import (
     unexpected_error_handler,
     validation_error_handler,
 )
+from app.mcp.auth import AuthenticatedMCPApp
+from app.mcp.server import create_mcp_server
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     current_settings = settings or get_settings()
-    # Stage 2A keeps the Slice 0 transport shell. Discovery tools are deferred
-    # until the later authenticated discovery stage.
-    mcp_server = FastMCP("Twiggy Genie Slice 0", stateless_http=True, json_response=True)
+    mcp_server = create_mcp_server()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -55,7 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # prefix the SDK route and expose `/mcp/mcp`.
     app.add_route(
         current_settings.mcp_path,
-        mcp_server.streamable_http_app(),
+        AuthenticatedMCPApp(mcp_server.streamable_http_app()),
         methods=["POST"],
     )
     return app
