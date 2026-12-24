@@ -68,6 +68,17 @@ marked secret must be entered as secrets and must never be committed:
 | `LLM_MODEL` | `openai/gpt-oss-20b` | No |
 | `LLM_API_KEY` | provider key | Yes |
 
+For the current deployed domains, the dashboard values must be exactly:
+
+```text
+FRONTEND_ORIGIN=https://twiggy-zeta.vercel.app
+MCP_URL=https://twiggy-uop5.onrender.com/mcp
+```
+
+Do not add a trailing slash to `FRONTEND_ORIGIN`. The MCP server derives its
+restricted allowed host from `MCP_URL` and its restricted allowed origin from
+`FRONTEND_ORIGIN`.
+
 The production settings validator fails startup for a local database URL, a
 short JWT secret, non-HTTPS frontend/MCP URLs, or missing LLM settings. The
 Docker build excludes `.env` files, logs and Python cache files; credentials

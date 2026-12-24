@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlparse
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
+from app.config import Settings, get_settings
 from app.errors import AppError, error_payload
 from app.mcp.tools import get_menu_tool, search_restaurants_tool
 
@@ -55,13 +58,34 @@ class TwiggyFastMCP(FastMCP):
             )
 
 
-def create_mcp_server() -> FastMCP:
+def _production_transport_security(settings: Settings) -> TransportSecuritySettings | None:
+    if settings.app_env != "production":
+        return None
+
+    parsed_url = urlparse(settings.mcp_url)
+    if not parsed_url.hostname:
+        raise ValueError("MCP_URL must include a hostname in production")
+    host = parsed_url.hostname
+    if parsed_url.port:
+        host = f"{host}:{parsed_url.port}"
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[host],
+        allowed_origins=[settings.frontend_origin],
+    )
+
+
+def create_mcp_server(settings: Settings | None = None) -> FastMCP:
+    current_settings = settings or get_settings()
+    transport_security = _production_transport_security(current_settings)
     server = TwiggyFastMCP(
         "Twiggy Genie Slice 0",
         instructions="Read-only authenticated restaurant discovery tools.",
+        host="0.0.0.0" if current_settings.app_env == "production" else "127.0.0.1",
         stateless_http=True,
         json_response=True,
         streamable_http_path="/mcp",
+        transport_security=transport_security,
     )
     server.tool(
         name="search_restaurants",

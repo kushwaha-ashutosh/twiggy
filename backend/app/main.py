@@ -22,7 +22,7 @@ from app.mcp.server import create_mcp_server
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     current_settings = settings or get_settings()
-    mcp_server = create_mcp_server()
+    mcp_server = create_mcp_server(current_settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
