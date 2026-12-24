@@ -22,4 +22,4 @@ EXPOSE 8000
 
 # Render supplies PORT at runtime. The wrapper runs migrations and the
 # idempotent seed before starting the single Uvicorn process.
-CMD ["uv", "run", "--locked", "python", "scripts/start_production.py"]
+CMD [".venv/bin/python", "scripts/start_production.py"]

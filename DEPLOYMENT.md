@@ -37,9 +37,13 @@ The Docker startup wrapper runs, in order:
 
 ```text
 python -m alembic -c alembic.ini upgrade head
-python scripts/seed.py
+python -m scripts.seed
 python run_server.py
 ```
+
+The Docker image starts the wrapper with its prebuilt production interpreter
+(`.venv/bin/python`) so Render does not resynchronize development dependencies
+at runtime.
 
 Alembic is incremental and the seed operation upserts by the original IDs, so
 Render retries do not create duplicate catalogue rows. The server inherits

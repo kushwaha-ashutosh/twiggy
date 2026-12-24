@@ -18,7 +18,7 @@ def main() -> None:
     # Both operations are safe to retry: Alembic is incremental and the seed
     # script upserts the canonical catalogue by its original IDs.
     run([sys.executable, "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"])
-    run([sys.executable, "scripts/seed.py"])
+    run([sys.executable, "-m", "scripts.seed"])
 
     os.execv(sys.executable, [sys.executable, "run_server.py"])
 
