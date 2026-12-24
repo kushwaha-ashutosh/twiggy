@@ -54,3 +54,5 @@ a { color: #28734d; font-weight: 600; }
 .cart-controls { align-items: center; display: flex; gap: .4rem; }
 .cart-controls button { padding: .4rem .55rem; }
 .cart-total { border-top: 1px solid #edf1ed; padding-top: .8rem; }
+.order-preview, .order-tracker { display: grid; gap: .8rem; margin: 1.5rem 0; }
+.approval-step { display: grid; gap: .8rem; }

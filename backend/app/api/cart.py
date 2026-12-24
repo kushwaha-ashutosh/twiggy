@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.dependencies import get_current_user_id
 from app.schemas.cart import CartMutationRequest, CartResponse
+from app.schemas.order import PreviewResponse
 from app.services.cart import clear_cart, get_cart, mutate_cart
+from app.services.checkout import preview_order
 
 router = APIRouter(tags=["cart"])
 
@@ -34,6 +36,14 @@ async def delete_cart(
     session: AsyncSession = Depends(get_db),
 ) -> CartResponse:
     return await clear_cart(session, user_id)
+
+
+@router.post("/cart/preview", response_model=PreviewResponse)
+async def preview_cart_order(
+    user_id: UUID = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db),
+) -> PreviewResponse:
+    return await preview_order(session, user_id)
 
 
 __all__ = ["router"]

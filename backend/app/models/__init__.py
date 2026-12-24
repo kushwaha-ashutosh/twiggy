@@ -10,5 +10,18 @@ class Base(DeclarativeBase):
 from app.models.catalogue import Dish, Restaurant  # noqa: E402
 from app.models.user import Profile, User  # noqa: E402
 from app.models.cart import Cart, CartItem  # noqa: E402
+from app.models.order import Order, OrderConfirmation, OrderItem, OrderStatus  # noqa: E402
 
-__all__ = ["Base", "Cart", "CartItem", "Dish", "Profile", "Restaurant", "User"]
+__all__ = [
+    "Base",
+    "Cart",
+    "CartItem",
+    "Dish",
+    "Order",
+    "OrderConfirmation",
+    "OrderItem",
+    "OrderStatus",
+    "Profile",
+    "Restaurant",
+    "User",
+]

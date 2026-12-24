@@ -12,6 +12,7 @@ from sqlalchemy.orm import selectinload
 from app.errors import AppError
 from app.models import Cart, CartItem, Dish, Profile, Restaurant
 from app.repositories.carts import CartRepository
+from app.repositories.orders import invalidate_active_confirmations
 from app.schemas.cart import (
     CartConstraints,
     CartItemResponse,
@@ -476,6 +477,7 @@ async def mutate_cart(
                         )
                 cart.cart_version += 1
                 cart.updated_at = now
+                await invalidate_active_confirmations(session, cart.cart_id, now)
                 await session.flush()
             response = _cart_response(profile, cart, quantities, dishes)
     except AppError:
@@ -519,6 +521,7 @@ async def clear_cart(session: AsyncSession, user_id: UUID) -> CartResponse:
                 cart.cuisine = None
                 cart.cart_version += 1
                 cart.updated_at = datetime.now(timezone.utc)
+                await invalidate_active_confirmations(session, cart.cart_id, cart.updated_at)
                 await session.flush()
             response = _cart_response(profile, cart, {}, {})
     except AppError:

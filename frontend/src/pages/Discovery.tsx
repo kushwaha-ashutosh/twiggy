@@ -7,7 +7,10 @@ import {
 } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { CartPanel } from "../components/CartPanel";
+import { OrderPreview } from "../components/OrderPreview";
+import { OrderTracker } from "../components/OrderTracker";
 import { useCart } from "../hooks/useCart";
+import { useOrderTracker } from "../hooks/useOrderTracker";
 
 function navigate(path: string) {
   window.history.pushState({}, "", path);
@@ -58,6 +61,7 @@ export function Discovery() {
   const [loading, setLoading] = useState(false);
   const [addingDishId, setAddingDishId] = useState("");
   const { cart, loading: cartLoading, error: cartError, mutate, clear } = useCart(auth?.token);
+  const orderTracker = useOrderTracker(auth?.token);
 
   async function search(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -120,6 +124,20 @@ export function Discovery() {
         onSetQuantity={(dishId, quantity) => { void mutate({ operation: "set", dish_id: dishId, quantity }); }}
         onRemove={(dishId) => { void mutate({ operation: "remove", dish_id: dishId }); }}
         onClear={() => { void clear(); }}
+        onPreview={() => { void orderTracker.previewCart(); }}
+      />
+      <OrderPreview
+        preview={orderTracker.preview}
+        loading={orderTracker.loading}
+        error={orderTracker.error}
+        highValueApprovalRequired={orderTracker.highValueApprovalRequired}
+        onPlace={(highValueApproved) => { void orderTracker.placeOrder(highValueApproved); }}
+      />
+      <OrderTracker
+        order={orderTracker.order}
+        loading={orderTracker.loading}
+        error={orderTracker.error}
+        onCancel={() => { void orderTracker.cancel(); }}
       />
       {menu && <section className="card menu-panel"><div className="topbar"><div><p className="eyebrow">Menu</p><h2>{menu.restaurant.name}</h2></div><button className="secondary" onClick={() => setMenu(null)}>Close</button></div><ul className="dish-list">{menu.dishes.map((dish) => <DishCard key={dish.dish_id} dish={dish} onAdd={addDish} adding={addingDishId === dish.dish_id} />)}</ul></section>}
       {!menu && <section className="results" aria-live="polite">{restaurants.length ? restaurants.map((restaurant) => <RestaurantCard key={restaurant.restaurant_id} restaurant={restaurant} onMenu={openMenu} onAdd={addDish} addingDishId={addingDishId} />) : !loading && <div className="card"><p>No matching restaurants found.</p></div>}</section>}

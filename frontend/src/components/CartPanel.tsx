@@ -7,6 +7,7 @@ type CartPanelProps = {
   onSetQuantity: (dishId: string, quantity: number) => void;
   onRemove: (dishId: string) => void;
   onClear: () => void;
+  onPreview: () => void;
 };
 
 export function CartPanel({
@@ -16,6 +17,7 @@ export function CartPanel({
   onSetQuantity,
   onRemove,
   onClear,
+  onPreview,
 }: CartPanelProps) {
   return (
     <aside className="card cart-panel" aria-label="Shopping cart">
@@ -49,6 +51,7 @@ export function CartPanel({
         <p className="muted">Add an eligible dish to start a cart.</p>
       )}
       {cart && <p className="cart-total"><strong>Total ₹{cart.total}</strong> · ETA {cart.eta_minutes ?? "—"} min · budget ₹{cart.effective_budget}</p>}
+      <button onClick={onPreview} disabled={loading || !cart?.items.length}>Preview order</button>
       {cart?.violations.length ? <p className="error">Cart constraints: {cart.violations.join(", ")}</p> : null}
       {error && <p className="error">{error}</p>}
     </aside>

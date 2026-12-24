@@ -2,9 +2,9 @@
 
 The current repository contains the verified FastAPI/React/PostgreSQL runtime,
 incremental Alembic migrations, authenticated discovery, transactional cart
-management and Streamable HTTP MCP transport at `/mcp`. Deployment preparation
-for the early deployment is documented separately; checkout and orders remain
-out of scope.
+management, checkout previews, confirmation-safe order placement, simulated
+order tracking and Streamable HTTP MCP transport at `/mcp`. Deployment
+preparation for the early deployment is documented separately.
 
 ## Local setup
 
@@ -103,3 +103,20 @@ search returned `R001` and `R085` with REST parity; `add_to_cart` and
 no restaurant descriptions were exposed; and an invalid bearer token returned
 401. Temporary evaluation users and runtime logs from that smoke test were
 removed; ignored caches and build output are not tracked.
+
+## Slice 4 local acceptance
+
+Slice 4 was verified against the existing PostgreSQL database without resetting
+data. Alembic advanced from `0003_cart_items` to
+`0004_confirmations_orders`; `alembic check` reported no schema drift. The full
+backend suite passed (`52 passed`), Ruff passed for `app`, `tests` and
+`scripts`, and the frontend suite/build passed (`1 passed`; production build
+succeeded).
+
+The official MCP SDK (`mcp==1.30.0`) listed exactly eight tools and completed
+the authenticated flow `search_restaurants` → `get_menu` → `add_to_cart` →
+`view_cart` → `preview_order` → `place_order` → `track_order`, plus a separate
+cancellation flow. Authoritative price/item snapshots were persisted and the
+cart was cleared atomically. Temporary diagnostic evaluation users and the
+local server log were removed; no production deployment was changed for Slice
+4.

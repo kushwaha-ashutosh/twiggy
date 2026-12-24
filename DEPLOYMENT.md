@@ -91,7 +91,7 @@ plain `postgresql://` scheme. Preserve TLS parameters such as
 `sslmode=require`. Do not place the production URL in this repository.
 
 Render's startup wrapper applies the existing migrations through the current
-head (`0003_cart_items`) and then runs the canonical, idempotent
+head (`0004_confirmations_orders`) and then runs the canonical, idempotent
 seed from [`backend/scripts/seed.py`](./backend/scripts/seed.py). It does not
 reset or drop tables.
 
@@ -186,3 +186,20 @@ cart and search projections were equal, the cart contained `D0001` at the
 server-calculated total of ₹343, and invalid MCP bearer authentication returned
 401. This is a local Slice 3 result; public production cart verification is
 intentionally not claimed here.
+
+## Slice 4 local verification note
+
+Slice 4 was completed locally against the existing PostgreSQL database; the
+public Stage 2C deployment was not reset or redeployed. The incremental
+`0004_confirmations_orders` migration is the current head, and `alembic check`
+reported no schema drift. The full backend regression suite passed (`52
+passed`), Ruff passed for `app`, `tests` and `scripts`, and the frontend suite
+and production build passed (`1 passed`; build succeeded).
+
+The installed official MCP SDK (`mcp==1.30.0`) connected to the local
+Streamable HTTP endpoint with a fresh evaluation token. It discovered exactly
+the eight required tools, completed authenticated discovery → menu → cart →
+preview → placement → tracking, and completed a separate cancellation flow.
+REST/MCP projections matched for cart, preview authoritative fields, and order
+tracking. No credentials, tokens, or production responses were written to the
+repository. Slice 4 did not implement Slice 5 chat/session functionality.

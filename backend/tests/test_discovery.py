@@ -108,9 +108,7 @@ def test_search_validation_no_match_and_mcp_auth_parity(
         )
         assert unknown.status_code == 422
         assert client.get("/api/restaurants/R999/menu", headers=rest_headers).status_code == 404
-        forged = client.post(
-            "/mcp", headers={**headers, "Authorization": "Bearer forged"}, json={}
-        )
+        forged = client.post("/mcp", headers={**headers, "Authorization": "Bearer forged"}, json={})
         assert forged.status_code == 401
 
         initialized = client.post(
@@ -140,6 +138,10 @@ def test_search_validation_no_match_and_mcp_auth_parity(
             "get_menu",
             "add_to_cart",
             "view_cart",
+            "preview_order",
+            "place_order",
+            "track_order",
+            "cancel_order",
         }
         assert all("description" not in tool.get("outputSchema", {}) for tool in tools)
 
@@ -218,8 +220,7 @@ def test_search_policy_filters_and_closed_menu(client: TestClient, seeded_catalo
         closed_menu = client.get("/api/restaurants/R013/menu", headers=headers)
         assert closed_menu.status_code == 200
         assert all(
-            "RESTAURANT_CLOSED" in dish["violations"]
-            for dish in closed_menu.json()["dishes"]
+            "RESTAURANT_CLOSED" in dish["violations"] for dish in closed_menu.json()["dishes"]
         )
     finally:
         asyncio.run(remove_user(token))

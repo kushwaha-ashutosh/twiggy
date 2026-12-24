@@ -136,6 +136,66 @@ export type CartMutationRequest = {
   constraints?: CartConstraintPatch;
 };
 
+export type OrderStatus =
+  | "PLACED"
+  | "ACCEPTED"
+  | "PREPARING"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export type OrderItemSnapshot = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  price: number;
+};
+
+export type PreviewResponse = {
+  confirmation_id: string;
+  cart_id: string;
+  cart_version: number;
+  profile_version: number;
+  restaurant_id: string;
+  items: OrderItemSnapshot[];
+  budget: number;
+  total: number;
+  eta_minutes: number;
+  address: string;
+  city: string;
+  lat: number;
+  lng: number;
+  is_estimated: boolean;
+  created_at: string;
+  expires_at: string;
+  high_value_required: boolean;
+};
+
+export type OrderResponse = {
+  order_id: string;
+  user_id: string;
+  confirmation_id: string;
+  restaurant_id: string;
+  status: OrderStatus;
+  budget: number;
+  total: number;
+  eta_minutes: number;
+  address: string;
+  city: string;
+  lat: number;
+  lng: number;
+  is_estimated: boolean;
+  items: OrderItemSnapshot[];
+  placed_at: string;
+  accepted_at: string | null;
+  preparing_at: string | null;
+  out_for_delivery_at: string | null;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+};
+
+export type OrderListResponse = { orders: OrderResponse[] };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -225,5 +285,33 @@ export const api = {
   },
   clearCart(token: string) {
     return request<CartResponse>("/api/cart", { method: "DELETE" }, token);
+  },
+  previewCart(token: string) {
+    return request<PreviewResponse>("/api/cart/preview", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }, token);
+  },
+  placeOrder(token: string, confirmationId: string, highValueApproved = false) {
+    return request<OrderResponse>("/api/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        confirmation_id: confirmationId,
+        high_value_approved: highValueApproved,
+      }),
+    }, token);
+  },
+  getOrders(token: string) {
+    return request<OrderListResponse>("/api/orders", {}, token);
+  },
+  getOrder(token: string, orderId: string) {
+    return request<OrderResponse>(`/api/orders/${encodeURIComponent(orderId)}`, {}, token);
+  },
+  cancelOrder(token: string, orderId: string) {
+    return request<OrderResponse>(
+      `/api/orders/${encodeURIComponent(orderId)}/cancel`,
+      { method: "POST" },
+      token,
+    );
   },
 };

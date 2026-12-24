@@ -16,6 +16,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -59,6 +60,7 @@ class Cart(Base):
             "min_spice_level <= max_spice_level",
             name="ck_carts_spice_bounds",
         ),
+        UniqueConstraint("cart_id", "user_id", name="uq_carts_cart_id_user_id"),
     )
 
     cart_id: Mapped[UUID] = mapped_column(

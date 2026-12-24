@@ -38,6 +38,10 @@ async def test_mocked_read_only_genie_uses_only_discovery_tools(
                 SimpleNamespace(name="get_menu"),
                 SimpleNamespace(name="add_to_cart"),
                 SimpleNamespace(name="view_cart"),
+                SimpleNamespace(name="preview_order"),
+                SimpleNamespace(name="place_order"),
+                SimpleNamespace(name="track_order"),
+                SimpleNamespace(name="cancel_order"),
             ]
 
     class FakeModel:
@@ -74,6 +78,10 @@ async def test_mocked_read_only_genie_uses_only_discovery_tools(
         "get_menu",
         "add_to_cart",
         "view_cart",
+        "preview_order",
+        "place_order",
+        "track_order",
+        "cancel_order",
     )
     assert result.final_output == "mocked discovery result"
     assert len(captured["mcp_servers"]) == 1

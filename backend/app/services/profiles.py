@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.errors import AppError
 from app.models import Cart, Profile
 from app.repositories.carts import CartRepository
+from app.repositories.orders import invalidate_active_confirmations
 from app.schemas.common import SUPPORTED_CITIES, normalize_allergens
 from app.schemas.profile import ProfilePatchRequest, ProfileResponse
 from app.services.catalogue import resolve_city_centre
@@ -144,6 +145,7 @@ async def update_profile(
                 cart.cart_version += 1
                 cart.budget_override_approved = False
                 cart.updated_at = datetime.now(timezone.utc)
+                await invalidate_active_confirmations(session, cart.cart_id, cart.updated_at)
                 await session.flush()
     except AppError:
         raise

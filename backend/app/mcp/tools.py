@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from mcp.server.fastmcp import Context
 
@@ -10,10 +11,15 @@ from app.mcp.auth import get_mcp_user_id
 from app.schemas.cart import CartConstraints, CartMutationRequest, CartResponse
 from app.schemas.common import DietType, VegType
 from app.schemas.discovery import MenuResponse, RestaurantSearchRequest, RestaurantSearchResponse
+from app.schemas.order import OrderResponse, PreviewResponse
 from app.services.cart import get_cart as get_cart_service
 from app.services.cart import mutate_cart as mutate_cart_service
+from app.services.checkout import place_order as place_order_service
+from app.services.checkout import preview_order as preview_order_service
 from app.services.discovery import get_menu as get_menu_service
 from app.services.discovery import search_restaurants as search_restaurants_service
+from app.services.orders import cancel_order as cancel_order_service
+from app.services.orders import get_order as get_order_service
 
 
 async def search_restaurants_tool(
@@ -107,9 +113,47 @@ async def view_cart_tool(ctx: Context | None = None) -> CartResponse:
         return await get_cart_service(session, get_mcp_user_id())
 
 
+async def preview_order_tool(ctx: Context | None = None) -> PreviewResponse:
+    del ctx
+    async with SessionFactory() as session:
+        return await preview_order_service(session, get_mcp_user_id())
+
+
+async def place_order_tool(
+    confirmation_id: UUID,
+    high_value_approved: bool = False,
+    ctx: Context | None = None,
+) -> OrderResponse:
+    del ctx
+    async with SessionFactory() as session:
+        response, _ = await place_order_service(
+            session,
+            get_mcp_user_id(),
+            confirmation_id,
+            high_value_approved=high_value_approved,
+        )
+        return response
+
+
+async def track_order_tool(order_id: UUID, ctx: Context | None = None) -> OrderResponse:
+    del ctx
+    async with SessionFactory() as session:
+        return await get_order_service(session, get_mcp_user_id(), order_id)
+
+
+async def cancel_order_tool(order_id: UUID, ctx: Context | None = None) -> OrderResponse:
+    del ctx
+    async with SessionFactory() as session:
+        return await cancel_order_service(session, get_mcp_user_id(), order_id)
+
+
 __all__ = [
     "add_to_cart_tool",
+    "cancel_order_tool",
     "get_menu_tool",
+    "place_order_tool",
+    "preview_order_tool",
     "search_restaurants_tool",
+    "track_order_tool",
     "view_cart_tool",
 ]
