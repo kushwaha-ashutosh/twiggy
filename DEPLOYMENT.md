@@ -2,11 +2,9 @@
 
 ## Status
 
-The deployment configuration is prepared for a Render free web service, Neon
-PostgreSQL and a Vercel frontend. It is **not publicly deployed from this
-workspace**: no authenticated Render/Vercel project sessions or production
-Neon connection string were available, so public HTTP and MCP verification is
-blocked and no deployment success is claimed.
+The current Render/Vercel deployment is publicly reachable and Stage 2C
+integration verification passed for the configured domains below. Runtime
+credentials remain managed by the hosting dashboards and are not stored here.
 
 ## Production layout
 
@@ -145,17 +143,31 @@ initialization and exactly `search_restaurants` / `get_menu`, invoke one tool,
 and compare its result with the REST result. Do not paste tokens or response
 headers into logs or commit them.
 
-## Local evidence and current blocker
+## Actual Stage 2C production verification
 
-Before deployment preparation, the verified local application had:
+- CORS preflight from `https://twiggy-zeta.vercel.app`: **PASSED**, HTTP 200
+  with the exact `Access-Control-Allow-Origin` value.
+- Synthetic registration, login and profile persistence: **PASSED**.
+- Official MCP client initialization and tool discovery: **PASSED**;
+  exactly `search_restaurants` and `get_menu` were exposed.
+- Authenticated MCP `search_restaurants` and `get_menu`: **PASSED**.
+- REST/MCP restaurant IDs, dish IDs and menu IDs: **PASSED**, identical.
+- Invalid token: **PASSED**, HTTP 401. Untrusted host and origin: **PASSED**,
+  HTTP 403.
+- Real Groq-to-MCP flow: **PASSED** using `openai/gpt-oss-20b`; the final
+  answer was grounded in catalogue tool results and respected vegetarian,
+  peanut-free, budget and ETA constraints.
+- The Agents SDK emitted non-fatal redacted tracing 401 notices; provider and
+  MCP execution still completed successfully.
 
-- 120 restaurants, 3,000 dishes and 25 dishes per restaurant;
-- current migration head `0002_identity_profiles_carts`;
-- backend suite passing (`33 passed`) and Ruff passing;
-- frontend tests passing (`1 passed`) and production build passing;
-- live local Groq → authenticated MCP → PostgreSQL tool flow passing.
+### Dabeli result
 
-The remaining Stage 2C blocker is external deployment access: this workspace
-has no authenticated Render or Vercel deployment session and no Neon production
-connection URL. Until those are supplied, public endpoint verification is
-`BLOCKED`, not `PASSED`.
+With the same vegetarian profile and an ₹800 request budget, broad discovery
+and explicit Dabeli search both returned 12 matching dishes, including ₹92
+dishes. Once `peanut` was stored as a profile exclusion, the same Dabeli
+search returned zero results because Dabeli rows contain `peanut`. The
+inconsistency was expected allergen policy behavior, not a query defect.
+
+Production `/docs` returned 404 because documentation is disabled, and
+ordinary `GET /mcp` returned 405 because the MCP endpoint is authenticated
+POST-only. These are expected responses.
