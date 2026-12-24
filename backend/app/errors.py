@@ -36,12 +36,20 @@ async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
 
 
 async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    safe_errors = [
+        {
+            "loc": list(error.get("loc", ())),
+            "type": error.get("type", "validation_error"),
+            "message": error.get("msg", "The value is invalid."),
+        }
+        for error in exc.errors()
+    ]
     return JSONResponse(
         status_code=422,
         content=error_payload(
             "VALIDATION_ERROR",
             "The request failed validation.",
-            {"errors": exc.errors()},
+            {"errors": safe_errors},
         ),
     )
 

@@ -4,7 +4,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Final, Iterable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class DietType(str, Enum):
@@ -78,6 +78,10 @@ def normalize_allergens(values: Iterable[str]) -> list[str]:
 
 class CatalogueSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    @field_serializer("*", when_used="json")
+    def serialize_json_values(self, value: object) -> object:
+        return float(value) if isinstance(value, Decimal) else value
 
 
 class CityCentreCoordinates(CatalogueSchema):

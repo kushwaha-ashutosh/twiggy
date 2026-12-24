@@ -1,9 +1,24 @@
+import { useEffect, useState } from "react";
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { Login } from "./pages/Login";
+import { Profile } from "./pages/Profile";
+import { Register } from "./pages/Register";
+
+function Routes() {
+  const { auth } = useAuth();
+  const [path, setPath] = useState(window.location.pathname);
+
+  useEffect(() => {
+    const updatePath = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", updatePath);
+    return () => window.removeEventListener("popstate", updatePath);
+  }, []);
+
+  if (!auth) return path === "/register" ? <Register /> : <Login />;
+  return <ProtectedRoute><Profile /></ProtectedRoute>;
+}
+
 export function App() {
-  return (
-    <main className="shell">
-      <p className="eyebrow">Twiggy Genie</p>
-      <h1>Slice 0 runtime is ready.</h1>
-      <p>The catalogue and authenticated product flows are introduced in later slices.</p>
-    </main>
-  );
+  return <AuthProvider><Routes /></AuthProvider>;
 }

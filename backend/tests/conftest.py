@@ -9,6 +9,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.db import SessionFactory  # noqa: E402
+from app.security import rate_limiter  # noqa: E402
 from scripts.seed import load_catalogue_files, seed_catalogue  # noqa: E402
 
 
@@ -33,3 +34,10 @@ async def seeded_catalogue():
     async with SessionFactory() as session:
         await seed_catalogue(session, load_catalogue_files())
         yield session
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()

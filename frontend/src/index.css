@@ -9,8 +9,8 @@ body {
 }
 
 .shell {
-  max-width: 48rem;
-  margin: 6rem auto;
+  max-width: 52rem;
+  margin: 4rem auto;
   padding: 0 1.5rem;
 }
 
@@ -20,3 +20,20 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+.auth-shell { max-width: 30rem; }
+.card { background: white; border: 1px solid #dce6df; border-radius: 1rem; box-shadow: 0 1rem 2rem #1f4b3210; padding: 1.5rem; }
+.form-stack { display: grid; gap: 1rem; }
+.form-stack label { display: grid; gap: .4rem; font-weight: 600; }
+input, select, button { border: 1px solid #b9c9bd; border-radius: .55rem; font: inherit; padding: .7rem .8rem; }
+button { background: #28734d; border-color: #28734d; color: white; cursor: pointer; font-weight: 700; }
+button.secondary { background: transparent; color: #28734d; }
+a { color: #28734d; font-weight: 600; }
+.muted { color: #5f7065; }
+.error { color: #a12f2f; margin: 0; }
+.success { color: #28734d; margin: 0; }
+.checkbox { align-items: center; display: flex !important; gap: .6rem !important; }
+.checkbox input { width: auto; }
+.two-column { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
+.topbar { align-items: start; display: flex; justify-content: space-between; gap: 1rem; }
+.profile-summary { margin: 1.5rem 0; }

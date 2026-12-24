@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
+import { AuthProvider } from "./auth/AuthProvider";
 
-describe("Slice 0 frontend shell", () => {
-  it("renders the runtime readiness message", () => {
+describe("Stage 2A frontend shell", () => {
+  it("wraps routes in the authentication context", () => {
     const element = App();
 
-    expect(element.props.children[1].props.children).toBe("Slice 0 runtime is ready.");
+    expect(element.type).toBe(AuthProvider);
   });
 });
