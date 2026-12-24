@@ -12,7 +12,12 @@ from pydantic import ValidationError
 
 from app.config import Settings, get_settings
 from app.errors import AppError, error_payload
-from app.mcp.tools import get_menu_tool, search_restaurants_tool
+from app.mcp.tools import (
+    add_to_cart_tool,
+    get_menu_tool,
+    search_restaurants_tool,
+    view_cart_tool,
+)
 
 
 class TwiggyFastMCP(FastMCP):
@@ -97,6 +102,16 @@ def create_mcp_server(settings: Settings | None = None) -> FastMCP:
         description="Get the authenticated user's restaurant menu with eligibility details.",
         structured_output=True,
     )(get_menu_tool)
+    server.tool(
+        name="add_to_cart",
+        description="Atomically add or edit items in the authenticated user's cart.",
+        structured_output=True,
+    )(add_to_cart_tool)
+    server.tool(
+        name="view_cart",
+        description="View the authenticated user's current cart and live catalogue totals.",
+        structured_output=True,
+    )(view_cart_tool)
     return server
 
 

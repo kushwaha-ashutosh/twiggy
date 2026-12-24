@@ -1,9 +1,10 @@
 # Twiggy Genie
 
 The current repository contains the verified FastAPI/React/PostgreSQL runtime,
-incremental Alembic migrations, authenticated discovery and Streamable HTTP
-MCP transport at `/mcp`. Deployment preparation for this stage is documented
-separately; later commerce features remain out of scope.
+incremental Alembic migrations, authenticated discovery, transactional cart
+management and Streamable HTTP MCP transport at `/mcp`. Deployment preparation
+for the early deployment is documented separately; checkout and orders remain
+out of scope.
 
 ## Local setup
 
@@ -85,3 +86,20 @@ request filters attempted to broaden them.
 
 Production `/docs` returned 404 (Swagger is disabled) and ordinary `GET /mcp`
 returned 405 (MCP is authenticated POST-only); neither is a deployment failure.
+
+## Slice 3 local acceptance
+
+Slice 3 was verified against the existing PostgreSQL database without resetting
+data. Alembic advanced from `0002_identity_profiles_carts` to
+`0003_cart_items`; `alembic check` reported no schema drift. The full backend
+suite passed (`43 passed`), the focused changed-file Ruff check passed, and the
+frontend suite/build passed (`1 passed`; production build succeeded).
+
+The official MCP SDK completed an authenticated discovery-to-cart flow against
+the local Uvicorn application. `tools/list` returned exactly
+`search_restaurants`, `get_menu`, `add_to_cart` and `view_cart`; constrained
+search returned `R001` and `R085` with REST parity; `add_to_cart` and
+`view_cart` returned the same server-calculated cart as REST (`D0001`, ₹343);
+no restaurant descriptions were exposed; and an invalid bearer token returned
+401. Temporary evaluation users and runtime logs from that smoke test were
+removed; ignored caches and build output are not tracked.

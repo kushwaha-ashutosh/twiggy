@@ -135,7 +135,12 @@ def test_search_validation_no_match_and_mcp_auth_parity(
         )
         assert listed.status_code == 200
         tools = listed.json()["result"]["tools"]
-        assert {tool["name"] for tool in tools} == {"search_restaurants", "get_menu"}
+        assert {tool["name"] for tool in tools} == {
+            "search_restaurants",
+            "get_menu",
+            "add_to_cart",
+            "view_cart",
+        }
         assert all("description" not in tool.get("outputSchema", {}) for tool in tools)
 
         search_args = {"query": "Mysore", "budget": 500, "limit": 20, "offset": 0}

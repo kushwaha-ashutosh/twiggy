@@ -33,7 +33,12 @@ async def test_mocked_read_only_genie_uses_only_discovery_tools(
             return None
 
         async def list_tools(self):
-            return [SimpleNamespace(name="search_restaurants"), SimpleNamespace(name="get_menu")]
+            return [
+                SimpleNamespace(name="search_restaurants"),
+                SimpleNamespace(name="get_menu"),
+                SimpleNamespace(name="add_to_cart"),
+                SimpleNamespace(name="view_cart"),
+            ]
 
     class FakeModel:
         def __init__(self, **_kwargs) -> None:
@@ -64,6 +69,11 @@ async def test_mocked_read_only_genie_uses_only_discovery_tools(
     )
 
     assert result.status == "PASSED"
-    assert result.mcp_tools == ("search_restaurants", "get_menu")
+    assert result.mcp_tools == (
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "view_cart",
+    )
     assert result.final_output == "mocked discovery result"
     assert len(captured["mcp_servers"]) == 1

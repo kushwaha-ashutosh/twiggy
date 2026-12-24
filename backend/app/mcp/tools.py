@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Literal
 
 from mcp.server.fastmcp import Context
 
 from app.db import SessionFactory
 from app.mcp.auth import get_mcp_user_id
+from app.schemas.cart import CartConstraints, CartMutationRequest, CartResponse
 from app.schemas.common import DietType, VegType
 from app.schemas.discovery import MenuResponse, RestaurantSearchRequest, RestaurantSearchResponse
+from app.services.cart import get_cart as get_cart_service
+from app.services.cart import mutate_cart as mutate_cart_service
 from app.services.discovery import get_menu as get_menu_service
 from app.services.discovery import search_restaurants as search_restaurants_service
 
@@ -77,4 +81,35 @@ async def get_menu_tool(
         )
 
 
-__all__ = ["get_menu_tool", "search_restaurants_tool"]
+async def add_to_cart_tool(
+    operation: Literal["add", "set", "remove", "replace", "constraints"] = "add",
+    dish_id: str | None = None,
+    quantity: int | None = None,
+    replace_dish_id: str | None = None,
+    constraints: CartConstraints | None = None,
+    ctx: Context | None = None,
+) -> CartResponse:
+    del ctx
+    request = CartMutationRequest(
+        operation=operation,
+        dish_id=dish_id,
+        quantity=quantity,
+        replace_dish_id=replace_dish_id,
+        constraints=constraints,
+    )
+    async with SessionFactory() as session:
+        return await mutate_cart_service(session, get_mcp_user_id(), request)
+
+
+async def view_cart_tool(ctx: Context | None = None) -> CartResponse:
+    del ctx
+    async with SessionFactory() as session:
+        return await get_cart_service(session, get_mcp_user_id())
+
+
+__all__ = [
+    "add_to_cart_tool",
+    "get_menu_tool",
+    "search_restaurants_tool",
+    "view_cart_tool",
+]

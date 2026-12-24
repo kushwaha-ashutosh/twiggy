@@ -93,6 +93,49 @@ export type MenuResponse = {
   dishes: DishDiscovery[];
 };
 
+export type CartConstraints = {
+  budget: number | null;
+  budget_override_approved: boolean;
+  diet: DietType | null;
+  allergens: string[];
+  max_eta_minutes: number | null;
+  min_spice_level: number | null;
+  max_spice_level: number | null;
+  cuisine: string | null;
+};
+
+export type CartConstraintPatch = Partial<CartConstraints>;
+
+export type CartItem = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  price: number;
+  line_total: number;
+};
+
+export type CartResponse = {
+  cart_id: string;
+  user_id: string;
+  restaurant_id: string | null;
+  cart_version: number;
+  constraints: CartConstraints;
+  effective_budget: number;
+  items: CartItem[];
+  total: number;
+  eta_minutes: number | null;
+  violations: string[];
+  updated_at: string;
+};
+
+export type CartMutationRequest = {
+  operation?: "add" | "set" | "remove" | "replace" | "constraints";
+  dish_id?: string;
+  quantity?: number;
+  replace_dish_id?: string;
+  constraints?: CartConstraintPatch;
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -170,5 +213,17 @@ export const api = {
       {},
       token,
     );
+  },
+  getCart(token: string) {
+    return request<CartResponse>("/api/cart", {}, token);
+  },
+  mutateCart(token: string, payload: CartMutationRequest) {
+    return request<CartResponse>("/api/cart/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }, token);
+  },
+  clearCart(token: string) {
+    return request<CartResponse>("/api/cart", { method: "DELETE" }, token);
   },
 };

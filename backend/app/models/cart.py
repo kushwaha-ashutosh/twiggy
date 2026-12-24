@@ -27,7 +27,7 @@ from app.models.user import diet_type_enum
 from app.schemas.common import DietType
 
 if TYPE_CHECKING:
-    from app.models.catalogue import Restaurant
+    from app.models.catalogue import Dish, Restaurant
     from app.models.user import User
 
 
@@ -94,6 +94,37 @@ class Cart(Base):
 
     user: Mapped[User] = relationship(back_populates="cart")
     restaurant: Mapped[Restaurant | None] = relationship()
+    items: Mapped[list[CartItem]] = relationship(
+        back_populates="cart", cascade="all, delete-orphan"
+    )
 
 
-__all__ = ["Cart"]
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        CheckConstraint(
+            "quantity >= 1 AND quantity <= 99", name="ck_cart_items_quantity_range"
+        ),
+    )
+
+    cart_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("carts.cart_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    dish_id: Mapped[str] = mapped_column(
+        String(5), ForeignKey("dishes.dish_id"), primary_key=True
+    )
+    quantity: Mapped[int] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()"), onupdate=func.now()
+    )
+
+    cart: Mapped[Cart] = relationship(back_populates="items")
+    dish: Mapped[Dish] = relationship()
+
+
+__all__ = ["Cart", "CartItem"]

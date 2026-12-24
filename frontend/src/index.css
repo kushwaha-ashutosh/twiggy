@@ -46,3 +46,11 @@ a { color: #28734d; font-weight: 600; }
 .dish-list { display: grid; gap: .6rem; list-style: none; margin: 1rem 0 0; padding: 0; }
 .dish { align-items: center; border-top: 1px solid #edf1ed; display: flex; justify-content: space-between; gap: 1rem; padding-top: .6rem; }
 .dish-disabled { color: #8f3b3b; }
+.dish-actions { align-items: center; display: flex; gap: .6rem; }
+.cart-panel { margin: 1.5rem 0; }
+.cart-list { display: grid; gap: .8rem; list-style: none; margin: 1rem 0; padding: 0; }
+.cart-item { align-items: center; border-top: 1px solid #edf1ed; display: flex; justify-content: space-between; gap: 1rem; padding-top: .8rem; }
+.cart-item p { margin: .2rem 0 0; }
+.cart-controls { align-items: center; display: flex; gap: .4rem; }
+.cart-controls button { padding: .4rem .55rem; }
+.cart-total { border-top: 1px solid #edf1ed; padding-top: .8rem; }

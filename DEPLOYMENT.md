@@ -91,7 +91,7 @@ plain `postgresql://` scheme. Preserve TLS parameters such as
 `sslmode=require`. Do not place the production URL in this repository.
 
 Render's startup wrapper applies the existing migrations through the current
-head (`0002_identity_profiles_carts`) and then runs the canonical, idempotent
+head (`0003_cart_items`) and then runs the canonical, idempotent
 seed from [`backend/scripts/seed.py`](./backend/scripts/seed.py). It does not
 reset or drop tables.
 
@@ -171,3 +171,18 @@ inconsistency was expected allergen policy behavior, not a query defect.
 Production `/docs` returned 404 because documentation is disabled, and
 ordinary `GET /mcp` returned 405 because the MCP endpoint is authenticated
 POST-only. These are expected responses.
+
+## Slice 3 local verification note
+
+The deployment documented above remains the verified Stage 2C deployment; no
+production database was reset or redeployed for Slice 3. Local acceptance was
+run against the existing PostgreSQL database after the incremental
+`0003_cart_items` migration. The full backend suite passed (`43 passed`),
+`alembic check` reported no drift, and the frontend tests/build passed.
+
+The official MCP SDK authenticated with a fresh evaluation token and completed
+search → `add_to_cart` → `view_cart`. Exactly four tools were listed, REST/MCP
+cart and search projections were equal, the cart contained `D0001` at the
+server-calculated total of ₹343, and invalid MCP bearer authentication returned
+401. This is a local Slice 3 result; public production cart verification is
+intentionally not claimed here.
