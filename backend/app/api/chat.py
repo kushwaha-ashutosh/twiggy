@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from uuid import UUID
 
@@ -118,6 +119,18 @@ async def _stream_turn(
                     "duration_ms": trace.get("duration_ms", 0),
                 },
             )
+        if outcome.error is not None:
+            yield sse_frame(
+                "error",
+                {
+                    "error": {
+                        "code": outcome.error.get("code", "SERVICE_UNAVAILABLE"),
+                        "message": outcome.error.get(
+                            "message", "The conversation could not be completed."
+                        ),
+                    }
+                },
+            )
         if outcome.cart is not None:
             yield sse_frame("cart", outcome.cart)
         if outcome.confirmation is not None:
@@ -141,7 +154,16 @@ async def _stream_turn(
             error_payload("SERVICE_UNAVAILABLE", "The conversation could not be completed."),
         )
     finally:
-        await lease.release()
+        try:
+            await asyncio.shield(lease.release())
+        except asyncio.CancelledError:
+            # The shielded release continues after client cancellation. The
+            # database lease also has a bounded expiry as a final recovery path.
+            raise
+        except Exception:
+            # TurnLease.release is already best-effort; never mask the stream's
+            # original failure with cleanup noise.
+            pass
 
 
 @router.post("/chat/sessions/{session_id}/messages")

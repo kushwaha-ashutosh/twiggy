@@ -208,10 +208,11 @@ repository. Slice 4 did not implement Slice 5 chat/session functionality.
 
 Slice 5 was verified locally against the existing PostgreSQL database without
 resetting it. The incremental `0005_chat` migration created `chat_sessions` and
-`chat_messages`; `alembic current` reported `0005_chat (head)` and `alembic
-check` reported no schema drift. The full backend suite passed (`56 passed`),
-scoped Ruff passed for `app`, `tests` and `scripts`, and the frontend tests/build
-passed (`1 passed`; build succeeded).
+`chat_messages`; the reliability fix adds `0006_chat_turn_leases` as the
+current head. `alembic current` reports `0006_chat_turn_leases (head)` and
+`alembic check` reports no schema drift. The full backend suite passed (`60
+passed`), scoped Ruff passed for `app`, `tests` and `scripts`, and the frontend
+tests/build passed (`3 passed`; build succeeded).
 
 The installed Agents SDK (`openai-agents==0.29.0`) and official MCP SDK
 (`mcp==1.30.0`) completed a bounded live local flow using the configured
@@ -222,3 +223,30 @@ Preview placed the session in `AWAITING_ORDER_APPROVAL`; only the actual user
 `yes` caused the official authenticated `place_order` call. The resulting
 synthetic order was tracked and then deleted with its synthetic evaluation
 identity. No public deployment was changed or claimed for Slice 5.
+
+### Genie conversation reliability verification
+
+The observed failure was reproduced with a fresh synthetic account. The
+provider exception path previously flattened all failures into a generic
+message, did not classify rate-limit/timeout/transport/MCP failures, and did
+not emit a cart refresh after a successful tool mutation. The conversation
+lease also used a session-level advisory lock across the model request; that
+state is not safe to hold across transaction-pooled PostgreSQL connections
+when stream cleanup is interrupted.
+
+The fix uses the expiring `chat_turn_leases` row with short transactions and a
+heartbeat. Provider failures now release the lease in a shielded stream
+cleanup path, preserve conversation context, and return safe structured error
+codes. Partial cart or preview results are persisted and returned, and the
+frontend refreshes authoritative cart state after an error or disconnected
+stream.
+
+A bounded live local Groq run using model `openai/gpt-oss-20b` returned HTTP
+200, negotiated the official MCP Streamable HTTP client, executed two
+`search_restaurants` calls and returned both INR 343 and INR 286 options while
+leaving the cart empty. A follow-up price-only `286` was correctly treated as
+ambiguous because two different INR 286 dishes were present, so Genie asked
+one clarification and did not mutate the cart. External Agents SDK tracing
+was disabled because it produced a non-fatal redacted 401; application-level
+tool traces remain enabled. No production database was reset and no secrets or
+temporary runtime logs were retained.

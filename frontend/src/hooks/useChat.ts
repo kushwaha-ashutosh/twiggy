@@ -60,7 +60,11 @@ export function useChat(token: string | undefined, onCartChanged?: () => void) {
         if (event.event === "cart") onCartChanged?.();
         if (event.event === "confirmation") setPreview(event.data as unknown as PreviewResponse);
         if (event.event === "order") setOrder(event.data as unknown as OrderResponse);
-        if (event.event === "error") setError(String((event.data.error as { message?: string } | undefined)?.message ?? "The conversation failed."));
+        if (event.event === "error") {
+          setError(String((event.data.error as { message?: string } | undefined)?.message ?? "The conversation failed."));
+          onCartChanged?.();
+        }
+        if (event.event === "done" && event.data.error) onCartChanged?.();
       });
       if (assistant) {
         setMessages((current) => [...current, {
@@ -76,6 +80,7 @@ export function useChat(token: string | undefined, onCartChanged?: () => void) {
       setSession(detail);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The conversation failed.");
+      onCartChanged?.();
     } finally {
       setLoading(false);
     }

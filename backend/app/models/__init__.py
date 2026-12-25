@@ -16,6 +16,7 @@ from app.models.chat import (  # noqa: E402
     ChatMessage,
     ChatRole,
     ChatSession,
+    ChatTurnLease,
 )
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "ChatMessage",
     "ChatRole",
     "ChatSession",
+    "ChatTurnLease",
     "Dish",
     "Order",
     "OrderConfirmation",

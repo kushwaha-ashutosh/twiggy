@@ -148,11 +148,40 @@ class ChatMessage(Base):
     session: Mapped[ChatSession] = relationship(back_populates="messages")
 
 
+class ChatTurnLease(Base):
+    """Short-lived cross-worker lease for one user's active conversation turn."""
+
+    __tablename__ = "chat_turn_leases"
+    __table_args__ = (
+        CheckConstraint(
+            "expires_at > acquired_at",
+            name="ck_chat_turn_leases_expiry_after_acquired",
+        ),
+        Index("ix_chat_turn_leases_expires_at", "expires_at"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    lease_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        nullable=False,
+        server_default=text("gen_random_uuid()"),
+    )
+    acquired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 __all__ = [
     "ApprovalStage",
     "ChatMessage",
     "ChatRole",
     "ChatSession",
+    "ChatTurnLease",
     "approval_stage_enum",
     "chat_role_enum",
 ]

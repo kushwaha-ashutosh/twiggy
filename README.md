@@ -125,10 +125,19 @@ local server log were removed; no production deployment was changed for Slice
 
 Slice 5 adds authenticated, per-user Genie conversations with persisted
 messages, sanitized SSE tool traces, deterministic approval state and a
-PostgreSQL advisory turn lease. Alembic is at `0005_chat`; `alembic check`
-reported no schema drift. The full backend suite passed (`56 passed`), scoped
-Ruff passed for `app`, `tests` and `scripts`, and the frontend suite/build
-passed (`1 passed`; production build succeeded).
+transaction-safe, expiring conversation-turn lease. Alembic is at
+`0006_chat_turn_leases`; `alembic check` reports no schema drift. The full
+backend suite passes (`60 passed`), scoped Ruff passes for `app`, `tests` and
+`scripts`, and the frontend suite/build passes (`3 passed`; production build
+succeeds).
+
+The reliability remediation classifies provider rate limits, timeouts,
+transport failures and MCP failures without exposing exception details. A
+partial successful cart or preview result is persisted and streamed back to
+the client, and failed/interrupted turns trigger an authoritative cart refresh.
+The lease uses short transactions, a heartbeat and expiry recovery, so it does
+not hold session-level PostgreSQL state across a model request or depend on a
+non-pooled connection.
 
 The live local smoke used OpenAI Agents SDK `0.29.0`, official MCP SDK
 `1.30.0`, and the configured Groq-compatible provider/model
