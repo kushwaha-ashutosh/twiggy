@@ -8,6 +8,9 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy
     services:
       postgres:
         image: postgres:17-alpine
@@ -24,6 +27,19 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for PostgreSQL
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_DB: twiggy
+        run: |
+          for attempt in {1..30}; do
+            if pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "PostgreSQL did not become ready in time."
+          exit 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -33,16 +49,12 @@ jobs:
       - run: uv sync --project backend --locked
       - run: uv run --locked ruff check app tests scripts
         working-directory: backend
-      - run: uv run --locked pytest
-        working-directory: backend
-        env:
-          APP_ENV: test
-          DATABASE_URL: postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy
       - run: uv run --locked alembic -c alembic.ini upgrade head
         working-directory: backend
-        env:
-          APP_ENV: test
-          DATABASE_URL: postgresql+psycopg://twiggy:twiggy@localhost:5432/twiggy
+      - run: uv run --locked alembic -c alembic.ini check
+        working-directory: backend
+      - run: uv run --locked pytest
+        working-directory: backend
 
   frontend:
     runs-on: ubuntu-latest
