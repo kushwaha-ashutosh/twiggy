@@ -5,6 +5,7 @@ import { Login } from "./pages/Login";
 import { Profile } from "./pages/Profile";
 import { Register } from "./pages/Register";
 import { Discovery } from "./pages/Discovery";
+import { Genie } from "./pages/Genie";
 
 function Routes() {
   const { auth } = useAuth();
@@ -17,7 +18,7 @@ function Routes() {
   }, []);
 
   if (!auth) return path === "/register" ? <Register /> : <Login />;
-  return <ProtectedRoute>{path === "/profile" ? <Profile /> : <Discovery />}</ProtectedRoute>;
+  return <ProtectedRoute>{path === "/profile" ? <Profile /> : path === "/genie" ? <Genie /> : <Discovery />}</ProtectedRoute>;
 }
 
 export function App() {

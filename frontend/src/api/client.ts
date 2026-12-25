@@ -196,6 +196,37 @@ export type OrderResponse = {
 
 export type OrderListResponse = { orders: OrderResponse[] };
 
+export type ApprovalStage =
+  | "NONE"
+  | "AWAITING_BUDGET_APPROVAL"
+  | "AWAITING_ORDER_APPROVAL"
+  | "AWAITING_HIGH_VALUE_APPROVAL";
+
+export type ChatSession = {
+  session_id: string;
+  user_id: string;
+  approval_stage: ApprovalStage;
+  pending_confirmation_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChatMessage = {
+  message_id: string;
+  session_id: string;
+  role: "user" | "assistant";
+  content: string;
+  tool_calls: Array<Record<string, unknown>>;
+  created_at: string;
+};
+
+export type ChatSessionDetail = ChatSession & { messages: ChatMessage[] };
+
+export type ChatEvent = {
+  event: "message" | "delta" | "tool_call" | "tool_result" | "cart" | "confirmation" | "order" | "done" | "error";
+  data: Record<string, unknown>;
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -313,5 +344,63 @@ export const api = {
       { method: "POST" },
       token,
     );
+  },
+  createChatSession(token: string) {
+    return request<ChatSession>("/api/chat/sessions", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }, token);
+  },
+  listChatSessions(token: string) {
+    return request<{ sessions: ChatSession[] }>("/api/chat/sessions?limit=20&offset=0", {}, token);
+  },
+  getChatSession(token: string, sessionId: string) {
+    return request<ChatSessionDetail>(
+      `/api/chat/sessions/${encodeURIComponent(sessionId)}?limit=100&offset=0`,
+      {},
+      token,
+    );
+  },
+  async streamChatMessage(
+    token: string,
+    sessionId: string,
+    content: string,
+    onEvent: (event: ChatEvent) => void,
+  ) {
+    const response = await fetch(`${API_BASE_URL}/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`, {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ content }),
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: { code?: string; message?: string };
+      };
+      throw new ApiError(
+        response.status,
+        payload.error?.code ?? "HTTP_ERROR",
+        payload.error?.message ?? "The conversation could not be completed.",
+      );
+    }
+    if (!response.body) throw new Error("The conversation stream is unavailable.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        const event = frame.match(/^event: ([^\n]+)/m)?.[1] as ChatEvent["event"] | undefined;
+        const data = frame.match(/^data: ([^\n]+)/m)?.[1];
+        if (event && data) onEvent({ event, data: JSON.parse(data) as Record<string, unknown> });
+      }
+      if (done) break;
+    }
   },
 };

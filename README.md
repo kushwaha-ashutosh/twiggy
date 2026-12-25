@@ -120,3 +120,22 @@ cancellation flow. Authoritative price/item snapshots were persisted and the
 cart was cleared atomically. Temporary diagnostic evaluation users and the
 local server log were removed; no production deployment was changed for Slice
 4.
+
+## Slice 5 local acceptance
+
+Slice 5 adds authenticated, per-user Genie conversations with persisted
+messages, sanitized SSE tool traces, deterministic approval state and a
+PostgreSQL advisory turn lease. Alembic is at `0005_chat`; `alembic check`
+reported no schema drift. The full backend suite passed (`56 passed`), scoped
+Ruff passed for `app`, `tests` and `scripts`, and the frontend suite/build
+passed (`1 passed`; production build succeeded).
+
+The live local smoke used OpenAI Agents SDK `0.29.0`, official MCP SDK
+`1.30.0`, and the configured Groq-compatible provider/model
+`openai/gpt-oss-20b`. It discovered all eight MCP tools, executed authenticated
+search/menu/cart/preview calls, streamed a real discovery turn, then completed
+preview → explicit user `yes` → `place_order` → `track_order`. The placement
+was created only by the deterministic approval path and the synthetic user and
+order were removed afterward. Tool traces exposed names, safe arguments,
+results and latency only; bearer tokens, credentials, descriptions and hidden
+reasoning were not persisted or streamed.

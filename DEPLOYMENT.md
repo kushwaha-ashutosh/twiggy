@@ -91,7 +91,7 @@ plain `postgresql://` scheme. Preserve TLS parameters such as
 `sslmode=require`. Do not place the production URL in this repository.
 
 Render's startup wrapper applies the existing migrations through the current
-head (`0004_confirmations_orders`) and then runs the canonical, idempotent
+head (`0005_chat`) and then runs the canonical, idempotent
 seed from [`backend/scripts/seed.py`](./backend/scripts/seed.py). It does not
 reset or drop tables.
 
@@ -191,7 +191,7 @@ intentionally not claimed here.
 
 Slice 4 was completed locally against the existing PostgreSQL database; the
 public Stage 2C deployment was not reset or redeployed. The incremental
-`0004_confirmations_orders` migration is the current head, and `alembic check`
+`0005_chat` migration is the current head, and `alembic check`
 reported no schema drift. The full backend regression suite passed (`52
 passed`), Ruff passed for `app`, `tests` and `scripts`, and the frontend suite
 and production build passed (`1 passed`; build succeeded).
@@ -203,3 +203,22 @@ preview → placement → tracking, and completed a separate cancellation flow.
 REST/MCP projections matched for cart, preview authoritative fields, and order
 tracking. No credentials, tokens, or production responses were written to the
 repository. Slice 4 did not implement Slice 5 chat/session functionality.
+
+## Slice 5 local verification note
+
+Slice 5 was verified locally against the existing PostgreSQL database without
+resetting it. The incremental `0005_chat` migration created `chat_sessions` and
+`chat_messages`; `alembic current` reported `0005_chat (head)` and `alembic
+check` reported no schema drift. The full backend suite passed (`56 passed`),
+scoped Ruff passed for `app`, `tests` and `scripts`, and the frontend tests/build
+passed (`1 passed`; build succeeded).
+
+The installed Agents SDK (`openai-agents==0.29.0`) and official MCP SDK
+(`mcp==1.30.0`) completed a bounded live local flow using the configured
+provider model `openai/gpt-oss-20b`: authenticated discovery, menu, cart,
+preview, explicit user `yes`, placement and tracking. The SSE stream emitted
+`message`, sanitized `tool_call`/`tool_result`, `delta` and `done` events.
+Preview placed the session in `AWAITING_ORDER_APPROVAL`; only the actual user
+`yes` caused the official authenticated `place_order` call. The resulting
+synthetic order was tracked and then deleted with its synthetic evaluation
+identity. No public deployment was changed or claimed for Slice 5.

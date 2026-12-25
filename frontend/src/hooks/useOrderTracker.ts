@@ -65,6 +65,16 @@ export function useOrderTracker(token: string | undefined) {
     }
   }, [order, token]);
 
+  const adoptPreview = useCallback((value: PreviewResponse) => {
+    setPreview(value);
+    setHighValueApprovalRequired(false);
+  }, []);
+
+  const adoptOrder = useCallback((value: OrderResponse) => {
+    setOrder(value);
+    setPreview(null);
+  }, []);
+
   useEffect(() => {
     if (!order || TERMINAL_STATUSES.has(order.status)) return undefined;
     const timer = window.setInterval(() => void track(), 4000);
@@ -81,5 +91,7 @@ export function useOrderTracker(token: string | undefined) {
     placeOrder,
     track,
     cancel,
+    adoptPreview,
+    adoptOrder,
   };
 }

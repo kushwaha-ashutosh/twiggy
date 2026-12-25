@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from "vitest";
+import { api, type CartResponse, type PreviewResponse } from "./api/client";
+import { CartPanel } from "./components/CartPanel";
+import { ChatPanel } from "./components/ChatPanel";
+import { OrderPreview } from "./components/OrderPreview";
+
+const preview: PreviewResponse = {
+  confirmation_id: "confirmation-1",
+  cart_id: "cart-1",
+  cart_version: 1,
+  profile_version: 1,
+  restaurant_id: "R001",
+  items: [{ dish_id: "D0001", name: "Dosa", quantity: 1, price: 343 }],
+  budget: 800,
+  total: 343,
+  eta_minutes: 28,
+  address: "Demo Road",
+  city: "Bengaluru",
+  lat: 13,
+  lng: 77,
+  is_estimated: true,
+  created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + 300000).toISOString(),
+  high_value_required: false,
+};
+
+const cart: CartResponse = {
+  cart_id: "cart-1",
+  user_id: "user-1",
+  restaurant_id: "R001",
+  cart_version: 1,
+  constraints: {
+    budget: 800,
+    budget_override_approved: false,
+    diet: "veg",
+    allergens: [],
+    max_eta_minutes: null,
+    min_spice_level: null,
+    max_spice_level: null,
+    cuisine: null,
+  },
+  effective_budget: 800,
+  items: [{ dish_id: "D0001", name: "Dosa", quantity: 1, price: 343, line_total: 343 }],
+  total: 343,
+  eta_minutes: 28,
+  violations: [],
+  updated_at: new Date().toISOString(),
+};
+
+describe("Genie frontend contracts", () => {
+  it("renders chat, confirmation and cart interaction surfaces", () => {
+    const chat = ChatPanel({ messages: [], traces: [], loading: false, error: "", onSend: vi.fn() });
+    const order = OrderPreview({
+      preview,
+      loading: false,
+      error: "",
+      highValueApprovalRequired: false,
+      onPlace: vi.fn(),
+    });
+    const cartPanel = CartPanel({
+      cart,
+      loading: false,
+      error: "",
+      onSetQuantity: vi.fn(),
+      onRemove: vi.fn(),
+      onClear: vi.fn(),
+      onPreview: vi.fn(),
+    });
+    expect(chat.props["aria-label"]).toBe("Genie chat");
+    expect(order).not.toBeNull();
+    expect(order?.props["aria-label"]).toBe("Order preview");
+    expect(cartPanel.props["aria-label"]).toBe("Shopping cart");
+  });
+
+  it("parses streamed tool events without exposing credentials", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          "event: tool_call\ndata: {\"tool_name\":\"search_restaurants\",\"arguments\":{\"query\":\"dosa\"}}\n\n" +
+            "event: tool_result\ndata: {\"tool_name\":\"search_restaurants\",\"result\":{\"restaurants\":[]}}\n\n" +
+            "event: done\ndata: {\"status\":\"complete\"}\n\n",
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        ),
+      ),
+    );
+    const events: string[] = [];
+    await api.streamChatMessage("test-token", "session-1", "find dosa", (event) => {
+      events.push(event.event);
+      expect(JSON.stringify(event.data)).not.toContain("test-token");
+    });
+    expect(events).toEqual(["tool_call", "tool_result", "done"]);
+    vi.unstubAllGlobals();
+  });
+});

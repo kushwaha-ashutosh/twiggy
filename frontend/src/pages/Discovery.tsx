@@ -106,7 +106,7 @@ export function Discovery() {
     <main className="shell discovery-shell">
       <header className="topbar">
         <div><p className="eyebrow">Twiggy Genie</p><h1>Discover food</h1></div>
-        <div className="topbar-actions"><button className="secondary" onClick={() => navigate("/profile")}>Profile</button></div>
+        <div className="topbar-actions"><button className="secondary" onClick={() => navigate("/genie")}>Genie</button><button className="secondary" onClick={() => navigate("/profile")}>Profile</button></div>
       </header>
       <form className="card search-panel" onSubmit={search}>
         <label>Search dishes or restaurants<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try dosa" /></label>
