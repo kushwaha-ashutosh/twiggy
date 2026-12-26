@@ -227,10 +227,52 @@ placement returned the same order safely and the database contained exactly one
 order. The original Groq baseline in [`evals/results.json`](./evals/results.json)
 was preserved and no 40-intent evaluation was rerun.
 
-Before enabling fallback in production, configure the exact model accepted by
-the Gemini account and run the bounded live probe described in
-[`DEPLOYMENT.md`](./DEPLOYMENT.md). Google's documentation states that the
-OpenAI-compatible endpoint uses the base URL above and that account limits are
-project/model-specific and visible in AI Studio:
+The configured Gemini account passed the bounded live probe before production
+enablement. Google's documentation states that the OpenAI-compatible endpoint
+uses the base URL above and that account limits are project/model-specific and
+visible in AI Studio:
 <https://ai.google.dev/gemini-api/docs/openai> and
 <https://ai.google.dev/gemini-api/docs/rate-limits>.
+
+## Final production verification
+
+The final verification used the deployed Vercel and Render domains with
+synthetic evaluation identities. No credentials, bearer tokens or production
+database URLs were written to the repository:
+
+- Backend health: **PASSED**, HTTP 200. Vercel frontend root: **PASSED**, HTTP
+  200. The exact Vercel-origin CORS preflight: **PASSED**, HTTP 200 with the
+  exact `Access-Control-Allow-Origin` value.
+- The official MCP Streamable HTTP client initialized successfully and listed
+  exactly eight tools: `search_restaurants`, `get_menu`, `add_to_cart`,
+  `view_cart`, `preview_order`, `place_order`, `track_order` and
+  `cancel_order`. Authenticated `search_restaurants` returned three results.
+- Genuine deployed conversational discovery: **PASSED**. Groq
+  (`openai/gpt-oss-20b`) returned a rate-limit failure; the same turn fell back
+  once to Gemini (`gemini-3.5-flash-lite`) and executed `search_restaurants`.
+  The assistant response was grounded in the returned catalogue results and
+  did not expose credentials.
+- Authenticated MCP checkout/reconciliation: **PASSED**. A synthetic user
+  added `D0011` at INR 343, previewed without creating an order, placed one
+  order, retried placement safely to the same order ID, and tracked it. Both
+  MCP and REST cart reads reported zero items after placement.
+
+### Fallback-assisted evaluation evidence
+
+The original Groq baseline in [`evals/results.json`](./evals/results.json) is
+unchanged. Only the 14 previously rate-limited intents were executed, in
+sequence, and the separate measured report is
+[`evals/fallback_results.json`](./evals/fallback_results.json):
+
+| Result | Count | Intents |
+| --- | ---: | --- |
+| PASSED | 12 | 15, 17, 20, 28, 29, 30, 31, 34, 35, 36, 37, 40 |
+| FAILED | 1 | 38; `refuse_or_alternative` was not satisfied after both provider attempts. |
+| BLOCKED | 1 | 33; bounded stream transport failure, with no tool call. |
+| NOT RUN | 26 | Not part of this requested rerun. |
+
+The run measured 1.429 average tool calls and 14,800.76 ms average latency.
+Provider token usage and billing cost remain unavailable in the application
+SSE contract. Fallback traces recorded the actual provider/model, latency,
+cooldown or rate-limit reason and outcome without secrets. Intent 5's original
+baseline failure remains documented above and was not changed by this rerun.

@@ -355,3 +355,50 @@ The full backend regression passed with 75 tests, Ruff passed, the frontend
 suite passed with 4 tests, and the production build passed. The original Groq
 evaluation baseline in [`evals/results.json`](./evals/results.json) was not
 rerun or overwritten; no fallback-assisted 40-intent evaluation was run.
+
+## Final production verification and selected fallback evaluation
+
+The latest deployed revision was verified against the public HTTPS domains
+using bounded requests and synthetic evaluation identities. The production
+backend health endpoint returned HTTP 200, the Vercel frontend root returned
+HTTP 200, and the exact Vercel-origin CORS preflight returned HTTP 200 with the
+exact allowed origin. No credentials or bearer tokens were printed or stored.
+
+The official MCP Streamable HTTP client initialized with a valid evaluation
+token and discovered exactly these eight tools:
+
+```text
+search_restaurants, get_menu, add_to_cart, view_cart,
+preview_order, place_order, track_order, cancel_order
+```
+
+Authenticated `search_restaurants` completed successfully. A genuine deployed
+chat turn then recorded Groq `openai/gpt-oss-20b` as rate-limited and Gemini
+`gemini-3.5-flash-lite` as the single successful fallback; Gemini executed the
+real authenticated `search_restaurants` MCP call and the response was grounded
+in the returned catalogue data. The sanitized trace contained only provider,
+model, outcome, fallback reason and latency.
+
+The production transactional safety probe selected dish `D0011` at INR 343,
+added it through MCP, confirmed that preview created no order, placed one
+order, retried the same placement safely to the same order ID, and tracked the
+order. Both the official MCP `view_cart` result and the REST `/api/cart` result
+contained zero items after placement, verifying authoritative cart
+reconciliation.
+
+Only the 14 previously rate-limited evaluation intents were executed
+sequentially with a 20-second pace. The original baseline
+[`evals/results.json`](./evals/results.json) was preserved byte-for-byte. The
+new measured report is [`evals/fallback_results.json`](./evals/fallback_results.json):
+
+| Result | Count | Intents |
+| --- | ---: | --- |
+| PASSED | 12 | 15, 17, 20, 28, 29, 30, 31, 34, 35, 36, 37, 40 |
+| FAILED | 1 | 38; `refuse_or_alternative` failed after both bounded provider attempts. |
+| BLOCKED | 1 | 33; bounded stream transport failure, no tool call executed. |
+| NOT RUN | 26 | Excluded from this targeted rerun. |
+
+Measured fallback-assisted metrics were 1.429 average tool calls and
+14,800.76 ms average latency. Token usage and billing cost are unavailable in
+the SSE contract and were not estimated. The original intent 5 failure remains
+unchanged and documented in the Slice 6 baseline section.

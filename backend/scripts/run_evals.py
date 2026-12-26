@@ -227,6 +227,7 @@ async def _stream_turn(
     started = time.perf_counter()
     tool_calls: list[dict[str, Any]] = []
     tool_results: list[dict[str, Any]] = []
+    provider_traces: list[dict[str, Any]] = []
     assistant = ""
     error: dict[str, Any] | None = None
     event_names: list[str] = []
@@ -273,6 +274,16 @@ async def _stream_turn(
                             "duration_ms": data.get("duration_ms"),
                         }
                     )
+                elif current_event == "provider":
+                    provider_traces.append(
+                        {
+                            "provider": _safe(data.get("provider")),
+                            "model": _safe(data.get("model")),
+                            "latency_ms": _safe(data.get("latency_ms")),
+                            "fallback_reason": _safe(data.get("fallback_reason")),
+                            "outcome": _safe(data.get("outcome")),
+                        }
+                    )
                 elif current_event == "delta":
                     assistant += str(data.get("content", ""))
                 elif current_event == "error":
@@ -283,6 +294,7 @@ async def _stream_turn(
         "error": error,
         "tool_calls": tool_calls,
         "tool_results": tool_results,
+        "provider_traces": provider_traces,
         "assistant": _text_excerpt(assistant),
         "event_names": event_names,
     }
@@ -612,6 +624,14 @@ async def _evaluate_one(
         "tool_names": [item.get("tool_name") for item in turn.get("tool_calls", [])],
         "tool_call_count": len(turn.get("tool_calls", [])),
         "tool_results": turn.get("tool_results", []),
+        "provider_traces": turn.get("provider_traces", []),
+        "providers_used": sorted(
+            {
+                str(trace.get("provider"))
+                for trace in turn.get("provider_traces", [])
+                if trace.get("provider")
+            }
+        ),
         "cart_summary": _summary(cart),
         "order_count": len(orders),
         "order_statuses": [order.get("status") for order in orders if isinstance(order, dict)],
