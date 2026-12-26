@@ -151,3 +151,38 @@ placement used the selected INR 343 dish (`D0018`) exactly once, then the
 synthetic user and order were removed. Tool traces exposed names, safe
 arguments, results and latency only; bearer tokens, credentials, descriptions
 and hidden reasoning were not persisted or streamed.
+
+## Slice 6 evaluation acceptance
+
+The live evaluation harness in [`backend/scripts/run_evals.py`](./backend/scripts/run_evals.py)
+validates the original 40-intent fixture and, when given the deployed backend
+URL, creates a fresh evaluation identity and executes each intent through the
+real authenticated chat SSE path, official MCP client and catalogue services.
+The final evidence is recorded in [`evals/results.json`](./evals/results.json).
+
+The 40 original intents were all attempted against the public backend:
+
+- **25 PASSED** intent predicates.
+- **1 FAILED** predicate: intent 5 (`asks_again_above_2000`). The profile had
+  no matching vegetarian Paneer Biryani in Pune under its INR 400 budget, so
+  the provider safely returned no-match guidance without inventing a price or
+  mutating the cart. This remains an evaluation limitation, not a committed
+  dietary, budget or high-value safety violation.
+- **14 BLOCKED** by the actual provider response
+  `PROVIDER_RATE_LIMITED`: intents 15, 17, 20, 28, 29, 30, 31, 33, 34, 35,
+  36, 37, 38 and 40. These were not converted into passes or replayed as
+  commerce mutations.
+- **0 NOT RUN** original intents.
+
+Measured live metrics were **0.95 average tool calls per intent** and
+**7,446.76 ms average end-to-end latency**. Provider token usage and billing
+cost are `null` because the application SSE contract does not expose those
+fields; no cost was fabricated. The report status is therefore `FAILED`, with
+the blocked provider cases and the single no-match predicate failure preserved
+as explicit evidence.
+
+The frontend order-event fix now refreshes the cart from the authoritative
+backend after a successful chat placement; it does not blindly clear client
+state or change the checkout transaction. The focused regression and full
+local regression/build checks passed. Slice 6 evaluation work stops here; no
+later slice or bonus feature was started.

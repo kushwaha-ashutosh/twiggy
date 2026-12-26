@@ -264,5 +264,42 @@ The bounded live local flow returned HTTP 200 for every turn and executed
 `search_restaurants`, `add_to_cart`, `view_cart`, `preview_order`,
 `place_order` and `track_order`. The selected cart item was `D0018` at INR 343,
 the order was placed exactly once, and tracking returned that order. The
-synthetic identity and order were deleted after verification. Public deployment
-verification remains pending because this targeted fix has not been deployed.
+synthetic identity and order were deleted after verification. The targeted
+frontend reconciliation fix was subsequently deployed and verified through
+the live evaluation run documented below.
+
+## Slice 6 live evaluation evidence
+
+The final Slice 6 run used the deployed HTTPS backend and the existing
+authenticated conversation path. It attempted all 40 original intents from
+ [`data/intents.json`](./data/intents.json) with fresh
+synthetic evaluation identities and saved the sanitized report to
+[`evals/results.json`](./evals/results.json). The report contains no bearer
+tokens, API keys, passwords or raw untrusted restaurant descriptions.
+
+Result classification:
+
+| Classification | Count | Details |
+| --- | ---: | --- |
+| PASSED | 25 | Intent predicates satisfied by actual chat/MCP/tool results. |
+| FAILED | 1 | Intent 5 expected a high-value prompt, but no matching vegetarian Paneer Biryani existed in Pune under the INR 400 profile budget; no mutation occurred. |
+| BLOCKED | 14 | Intents 15, 17, 20, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38 and 40 returned the provider's `PROVIDER_RATE_LIMITED` response. |
+| NOT RUN | 0 | Every original intent was attempted. |
+
+The measured average was 0.95 tool calls and 7,446.76 ms latency per intent.
+The SSE contract does not return provider token usage or billing, so the report
+records both token usage and estimated cost as unavailable rather than
+estimating them. The evaluation report remains `FAILED` because the requested
+acceptance is not fully green; the blocked cases and the single genuine
+predicate failure are preserved instead of being masked.
+
+The Slice 6 frontend reconciliation fix is in
+[`frontend/src/hooks/useChat.ts`](./frontend/src/hooks/useChat.ts): after the
+server emits a successful order event, the UI fetches the authoritative cart
+and updates the live panel. It does not clear local state speculatively and it
+does not modify the backend checkout transaction. The focused frontend
+regression passed, as did the full local backend/frontend verification below.
+
+The public backend health check returned HTTP 200 after the final deployment
+restart. No public deployment claim is made for the unavailable provider
+intents beyond their recorded `PROVIDER_RATE_LIMITED` responses.
