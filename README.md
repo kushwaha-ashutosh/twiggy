@@ -127,7 +127,7 @@ Slice 5 adds authenticated, per-user Genie conversations with persisted
 messages, sanitized SSE tool traces, deterministic approval state and a
 transaction-safe, expiring conversation-turn lease. Alembic is at
 `0006_chat_turn_leases`; `alembic check` reports no schema drift. The full
-backend suite passes (`60 passed`), scoped Ruff passes for `app`, `tests` and
+backend suite passes (`62 passed`), scoped Ruff passes for `app`, `tests` and
 `scripts`, and the frontend suite/build passes (`3 passed`; production build
 succeeds).
 
@@ -143,8 +143,11 @@ The live local smoke used OpenAI Agents SDK `0.29.0`, official MCP SDK
 `1.30.0`, and the configured Groq-compatible provider/model
 `openai/gpt-oss-20b`. It discovered all eight MCP tools, executed authenticated
 search/menu/cart/preview calls, streamed a real discovery turn, then completed
-preview → explicit user `yes` → `place_order` → `track_order`. The placement
-was created only by the deterministic approval path and the synthetic user and
-order were removed afterward. Tool traces exposed names, safe arguments,
-results and latency only; bearer tokens, credentials, descriptions and hidden
-reasoning were not persisted or streamed.
+preview → explicit user `yes` → `place_order` → `track_order`. The targeted
+intent-routing regression additionally verified stable candidate IDs, exact
+price-variant selection, deterministic `view_cart`/`preview_order`/`track_order`
+routing, selection-state clearing and no-preview approval rejection. The live
+placement used the selected INR 343 dish (`D0018`) exactly once, then the
+synthetic user and order were removed. Tool traces exposed names, safe
+arguments, results and latency only; bearer tokens, credentials, descriptions
+and hidden reasoning were not persisted or streamed.

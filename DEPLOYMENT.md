@@ -210,7 +210,7 @@ Slice 5 was verified locally against the existing PostgreSQL database without
 resetting it. The incremental `0005_chat` migration created `chat_sessions` and
 `chat_messages`; the reliability fix adds `0006_chat_turn_leases` as the
 current head. `alembic current` reports `0006_chat_turn_leases (head)` and
-`alembic check` reports no schema drift. The full backend suite passed (`60
+`alembic check` reports no schema drift. The full backend suite passed (`62
 passed`), scoped Ruff passed for `app`, `tests` and `scripts`, and the frontend
 tests/build passed (`3 passed`; build succeeded).
 
@@ -250,3 +250,19 @@ one clarification and did not mutate the cart. External Agents SDK tracing
 was disabled because it produced a non-fatal redacted 401; application-level
 tool traces remain enabled. No production database was reset and no secrets or
 temporary runtime logs were retained.
+
+### Intent-routing and selection-state verification
+
+The targeted regression now persists stable candidate IDs and resolves a
+price-only reply against the latest presented candidates, including restaurant,
+name and price. It clears resolved selection state after a successful cart
+mutation and routes unambiguous `view_cart`, `preview_order` and `track_order`
+requests directly through the authenticated MCP client. A generic approval
+without a current displayed preview is rejected without an LLM call.
+
+The bounded live local flow returned HTTP 200 for every turn and executed
+`search_restaurants`, `add_to_cart`, `view_cart`, `preview_order`,
+`place_order` and `track_order`. The selected cart item was `D0018` at INR 343,
+the order was placed exactly once, and tracking returned that order. The
+synthetic identity and order were deleted after verification. Public deployment
+verification remains pending because this targeted fix has not been deployed.
