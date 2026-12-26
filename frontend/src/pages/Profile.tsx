@@ -1,54 +1,22 @@
-import { FormEvent, useEffect, useState } from "react";
-import { api, type Profile as ProfileData } from "../api/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, type DietType, type Profile as ProfileData } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
+import { AppShell } from "../components/AppShell";
+import { Icon } from "../components/Icon";
 
 export function Profile() {
-  const { auth, logout } = useAuth();
+  const { auth } = useAuth();
   const [profile, setProfile] = useState<ProfileData | null>(auth?.profile ?? null);
   const [budget, setBudget] = useState(String(auth?.profile.budget ?? ""));
+  const [diet, setDiet] = useState<DietType>(auth?.profile.diet ?? "veg");
   const [allergens, setAllergens] = useState((auth?.profile.allergens ?? []).join(", "));
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!auth) return;
-    api.getProfile(auth.token).then((next) => {
-      setProfile(next);
-      setBudget(String(next.budget));
-      setAllergens(next.allergens.join(", "));
-    }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load profile."));
-  }, [auth]);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!auth) return;
-    setMessage("");
-    setError("");
-    try {
-      const next = await api.updateProfile(auth.token, {
-        budget: Number(budget),
-        allergens: allergens.split(",").map((value) => value.trim()).filter(Boolean),
-      });
-      setProfile(next);
-      setMessage("Profile saved.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to save profile.");
-    }
-  }
-
-  if (!profile) return <main className="shell"><p>Loading your profile…</p></main>;
-  return (
-    <main className="shell">
-      <header className="topbar"><div><p className="eyebrow">Twiggy Genie</p><h1>Your profile</h1></div><div className="topbar-actions"><button className="secondary" onClick={() => { window.history.pushState({}, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); }}>Discover</button><button className="secondary" onClick={logout}>Sign out</button></div></header>
-      <section className="card profile-summary"><p><strong>{profile.city}</strong> · {profile.diet}</p><p>{profile.address}</p><p className="muted">Coordinates: {profile.lat}, {profile.lng}{profile.is_estimated ? " (estimated city centre)" : ""}</p></section>
-      <form className="card form-stack" onSubmit={submit}>
-        <label>Default budget (INR)<input type="number" min="1" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} required /></label>
-        <label>Allergen exclusions<input value={allergens} onChange={(event) => setAllergens(event.target.value)} placeholder="peanut, soy" /></label>
-        {message && <p className="success">{message}</p>}
-        {error && <p className="error">{error}</p>}
-        <button type="submit">Save profile</button>
-      </form>
-      <p className="muted">Profile version {profile.profile_version}</p>
-    </main>
-  );
+  const [loading, setLoading] = useState(false);
+  useEffect(() => { if (!auth) return; api.getProfile(auth.token).then((next) => { setProfile(next); setBudget(String(next.budget)); setDiet(next.diet); setAllergens(next.allergens.join(", ")); }).catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load profile.")); }, [auth]);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!auth) return; setMessage(""); setError(""); setLoading(true); try { const next = await api.updateProfile(auth.token, { diet, budget: Number(budget), allergens: allergens.split(",").map((value) => value.trim()).filter(Boolean) }); setProfile(next); setMessage("Your preferences are saved."); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to save profile."); } finally { setLoading(false); } }
+  if (!auth) return null;
+  if (!profile) return <AppShell activePath="/profile"><div className="loading-page"><span className="typing-dots"><i /><i /><i /></span><p>Loading your profile…</p></div></AppShell>;
+  return <AppShell activePath="/profile"><div className="page-heading"><div><p className="eyebrow">Profile</p><h1>Your table, your rules.</h1><p className="page-subtitle">Genie uses these preferences to keep every recommendation comfortable.</p></div><span className="profile-version">Version {profile.profile_version}</span></div>
+    <div className="profile-layout"><section className="profile-main"><div className="card profile-location"><div className="profile-location-icon"><Icon name="pin" size={20} /></div><div><p className="eyebrow">Delivery location</p><h2>{profile.city}</h2><p>{profile.address}</p><small className="muted">{profile.lat}, {profile.lng} {profile.is_estimated ? "· deterministic city-centre estimate" : "· precise location"}</small></div></div><form className="card form-stack profile-form" onSubmit={submit}><div className="panel-heading"><div className="panel-heading-icon"><Icon name="user" size={18} /></div><div><p className="eyebrow">Food preferences</p><h2>What should Genie remember?</h2></div></div><label>Diet<select value={diet} onChange={(event) => setDiet(event.target.value as DietType)}><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label><label>Allergen exclusions <span className="label-hint">comma separated</span><input value={allergens} onChange={(event) => setAllergens(event.target.value)} placeholder="peanut, soy" /></label><label>Everyday budget (INR)<input type="number" min="1" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} required /></label>{message && <p className="success form-feedback" role="status"><Icon name="check" size={16} />{message}</p>}{error && <p className="error form-feedback" role="alert"><Icon name="x" size={16} />{error}</p>}<button className="button-with-icon" type="submit" disabled={loading}>{loading ? "Saving…" : "Save preferences"} {!loading && <Icon name="check" size={17} />}</button></form></section><aside className="profile-side"><div className="card privacy-card"><div className="privacy-card-icon"><Icon name="shield" size={20} /></div><h3>Your preferences are protected</h3><p className="muted">Dietary and allergen restrictions are enforced by Twiggy’s backend, not just the chat.</p></div><div className="card profile-stat"><span className="eyebrow">Signed in as</span><strong>{auth.email}</strong><span className="muted">Profile updates invalidate old checkout previews for your safety.</span></div></aside></div></AppShell>;
 }

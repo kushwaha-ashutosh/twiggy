@@ -276,3 +276,35 @@ Provider token usage and billing cost remain unavailable in the application
 SSE contract. Fallback traces recorded the actual provider/model, latency,
 cooldown or rate-limit reason and outcome without secrets. Intent 5's original
 baseline failure remains documented above and was not changed by this rerun.
+
+## Phase 7 frontend experience
+
+The frontend is now a responsive Twiggy Genie product surface while keeping the
+backend, REST contracts, MCP tools and safety rules unchanged. The redesign
+adds a shared responsive navigation shell, branded authentication screens,
+discovery cards with real catalogue values, cuisine/diet/budget/ETA filters,
+full-menu views, a contextual cart, checkout review, order timeline and a
+profile preferences view.
+
+Genie is the flagship workspace with a two-column desktop layout and stacked
+mobile layout. It includes example prompts that never place orders, safe
+Markdown rendering without injected HTML, collapsible sanitized MCP activity,
+streaming/loading/error states, explicit approval UI and authoritative cart
+reconciliation after successful placement. The existing SSE semantics,
+session recovery and eight MCP tools remain unchanged.
+
+Phase 7 verification completed locally against the existing backend:
+
+- Frontend tests: **6 passed**.
+- TypeScript production build: **PASSED**.
+- Backend regression: **75 passed**.
+- Browser flows: registration, authenticated navigation, discovery, full menu,
+  dietary ineligibility display, cart add, checkout preview, explicit placement,
+  order timeline, profile, sign-out and post-placement cart refresh all passed.
+- Responsive checks at approximately 390px, 768px and 1440px showed no
+  horizontal overflow. A provider-rejected discovery turn returned a truthful
+  error, and the following `Show my cart` turn recovered through the existing
+  authenticated `view_cart` tool.
+
+The backend remains frozen at checkpoint `b097900`; Phase 7 changes are
+frontend-only apart from no API or database changes.

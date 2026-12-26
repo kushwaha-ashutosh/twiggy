@@ -1,4 +1,5 @@
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
+import { Icon } from "./Icon";
 
 export function MessageInput({ disabled, onSend }: { disabled: boolean; onSend: (content: string) => void }) {
   const [content, setContent] = useState("");
@@ -10,8 +11,8 @@ export function MessageInput({ disabled, onSend }: { disabled: boolean; onSend: 
   }
   return (
     <form className="chat-input" onSubmit={submit}>
-      <input value={content} onChange={(event) => setContent(event.target.value)} placeholder="Ask Genie about food…" disabled={disabled} />
-      <button type="submit" disabled={disabled || !content.trim()}>{disabled ? "Thinking…" : "Send"}</button>
+      <textarea rows={1} value={content} onChange={(event) => setContent(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submit(event); } }} placeholder="Ask Genie about food…" aria-label="Message Genie" disabled={disabled} />
+      <button className="send-button" type="submit" aria-label={disabled ? "Genie is thinking" : "Send message"} disabled={disabled || !content.trim()}><Icon name="send" size={18} /></button>
     </form>
   );
 }

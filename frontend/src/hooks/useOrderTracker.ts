@@ -3,7 +3,7 @@ import { api, ApiError, type OrderResponse, type PreviewResponse } from "../api/
 
 const TERMINAL_STATUSES = new Set(["DELIVERED", "CANCELLED"]);
 
-export function useOrderTracker(token: string | undefined) {
+export function useOrderTracker(token: string | undefined, onOrderPlaced?: () => void | Promise<void>) {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [order, setOrder] = useState<OrderResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,6 +33,7 @@ export function useOrderTracker(token: string | undefined) {
       setOrder(placed);
       setPreview(null);
       setHighValueApprovalRequired(false);
+      await onOrderPlaced?.();
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "HIGH_VALUE_CONFIRMATION_REQUIRED") {
         setHighValueApprovalRequired(true);
@@ -41,7 +42,7 @@ export function useOrderTracker(token: string | undefined) {
     } finally {
       setLoading(false);
     }
-  }, [preview, token]);
+  }, [onOrderPlaced, preview, token]);
 
   const track = useCallback(async () => {
     if (!token || !order) return;

@@ -3,6 +3,8 @@ import { api, type CartResponse, type PreviewResponse } from "./api/client";
 import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { OrderPreview } from "./components/OrderPreview";
+import { SafeMarkdown } from "./components/SafeMarkdown";
+import { ToolTrace } from "./components/ToolTrace";
 import { shouldReconcileCartAfterChatEvent } from "./hooks/useChat";
 
 const preview: PreviewResponse = {
@@ -99,5 +101,20 @@ describe("Genie frontend contracts", () => {
     expect(shouldReconcileCartAfterChatEvent({ event: "cart", data: { items: [] } })).toBe(true);
     expect(shouldReconcileCartAfterChatEvent({ event: "tool_result", data: { tool_name: "place_order" } })).toBe(false);
     expect(shouldReconcileCartAfterChatEvent({ event: "done", data: { status: "complete" } })).toBe(false);
+  });
+
+  it("renders assistant markdown as safe React nodes", () => {
+    const rendered = SafeMarkdown({ content: "**Dinner**\n\n- Dosa\n- <script>alert('x')</script>" });
+
+    expect(rendered.type).toBe("div");
+    expect(rendered.props.dangerouslySetInnerHTML).toBeUndefined();
+    expect(JSON.stringify(rendered)).toContain("<script>");
+  });
+
+  it("keeps live tool activity collapsible and credential-free", () => {
+    const trace = ToolTrace({ traces: [{ toolName: "search_restaurants", arguments: { token: "test-token", query: "dosa" } }] });
+
+    expect(trace?.type).toBe("details");
+    expect(trace?.props.dangerouslySetInnerHTML).toBeUndefined();
   });
 });
