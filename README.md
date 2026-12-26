@@ -211,12 +211,21 @@ server-side. The fallback settings are documented in
 
 ### Gemini verification status
 
-The local `.env` does not contain a Gemini fallback credential, so live Gemini
-model availability, account quota, tool calling and streaming compatibility are
-**BLOCKED**, as required. Mocked fallback and streamed Agents/MCP compatibility
-tests pass (11 focused tests; 75 backend tests pass in total). The original Groq baseline in [`evals/results.json`](./evals/results.json)
-was preserved; no fallback-assisted evaluation file was created without a live
-Gemini result.
+Live Gemini verification is **PASSED** with the configured local account and
+model `gemini-3.5-flash-lite`. The account returned the model from its model
+listing, accepted a bounded quota probe, produced valid forced
+`search_restaurants` tool arguments, and returned streamed tool-call chunks.
+The real Gemini-to-MCP flow discovered all eight tools and executed
+`search_restaurants`; no credentials or bearer tokens appeared in traces.
+
+The simulated Groq `429` path made zero real Groq requests and successfully
+fell back to Gemini. The fallback trace recorded provider `gemini`, model
+`gemini-3.5-flash-lite`, fallback reason `groq:PROVIDER_RATE_LIMITED`, outcome
+`success`, and measured latency. The synthetic commerce flow then completed
+cart addition, preview, explicit `yes`, placement and tracking. A repeated
+placement returned the same order safely and the database contained exactly one
+order. The original Groq baseline in [`evals/results.json`](./evals/results.json)
+was preserved and no 40-intent evaluation was rerun.
 
 Before enabling fallback in production, configure the exact model accepted by
 the Gemini account and run the bounded live probe described in
