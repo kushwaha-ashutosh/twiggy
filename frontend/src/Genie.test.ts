@@ -117,4 +117,39 @@ describe("Genie frontend contracts", () => {
     expect(trace?.type).toBe("details");
     expect(trace?.props.dangerouslySetInnerHTML).toBeUndefined();
   });
+
+  it("shows the actual provider failure state without claiming it is online", () => {
+    const chat = ChatPanel({
+      messages: [],
+      traces: [],
+      providerTraces: [{
+        provider: "groq",
+        model: "openai/gpt-oss-20b",
+        outcome: "failed",
+        errorCode: "PROVIDER_ERROR",
+        statusCode: 400,
+      }],
+      loading: false,
+      error: "The provider rejected the request.",
+      onSend: vi.fn(),
+    });
+    expect(JSON.stringify(chat)).toContain("Needs attention");
+    expect(JSON.stringify(chat)).toContain("HTTP 400");
+    expect(JSON.stringify(chat)).toContain("openai/gpt-oss-20b");
+  });
+
+  it("keeps the clear action available for an authoritative bound cart", () => {
+    const boundEmptyCart = { ...cart, items: [], total: 0, eta_minutes: null };
+    const panel = CartPanel({
+      cart: boundEmptyCart,
+      loading: false,
+      error: "",
+      onSetQuantity: vi.fn(),
+      onRemove: vi.fn(),
+      onClear: vi.fn(),
+      onPreview: vi.fn(),
+    });
+    expect(JSON.stringify(panel)).toContain("Cart needs clearing");
+    expect(JSON.stringify(panel)).toContain("Clear all");
+  });
 });

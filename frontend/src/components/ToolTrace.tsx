@@ -12,7 +12,7 @@ export function ToolTrace({ traces }: { traces: ChatTrace[] }) {
     return JSON.stringify(scrub(value), null, 2).slice(0, 1800);
   }
   return (
-    <details className="tool-trace" open>
+    <details className="tool-trace">
       <summary><span className="eyebrow">Live tool activity</span><span className="muted">{traces.length} {traces.length === 1 ? "step" : "steps"}</span></summary>
       <div className="tool-trace-list">{traces.map((trace, index) => (
         <details key={`${trace.toolName}-${index}`} className="tool-trace-row">

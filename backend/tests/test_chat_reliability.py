@@ -71,6 +71,10 @@ class Status503(Exception):
     status_code = 503
 
 
+class Status413(Exception):
+    status_code = 413
+
+
 def test_provider_failure_is_classified_and_partial_cart_state_is_truthful():
     traces = [
         {
@@ -93,6 +97,7 @@ def test_provider_failure_is_classified_and_partial_cart_state_is_truthful():
     assert "No order action was taken" not in content
     assert _classify_failure(Status429())[0] == "PROVIDER_RATE_LIMITED"
     assert _classify_failure(Status503())[0] == "PROVIDER_UNAVAILABLE"
+    assert _classify_failure(Status413())[0] == "PROVIDER_REQUEST_TOO_LARGE"
 
 
 async def test_turn_lease_rejects_concurrent_turn_and_releases(client):

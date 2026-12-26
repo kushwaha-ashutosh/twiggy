@@ -116,6 +116,8 @@ async def _stream_turn(
                         "latency_ms": trace.get("latency_ms", 0),
                         "fallback_reason": trace.get("fallback_reason"),
                         "outcome": trace.get("outcome"),
+                        "error_code": trace.get("error_code"),
+                        "status_code": trace.get("status_code"),
                     },
                 )
                 continue

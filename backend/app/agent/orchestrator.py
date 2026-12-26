@@ -231,6 +231,12 @@ def _classify_failure(exc: BaseException) -> tuple[str, str]:
         return "PROVIDER_UNAVAILABLE", "The Genie provider connection failed. Please try again."
     if isinstance(exc, McpError):
         return "MCP_UNAVAILABLE", "The commerce service could not be reached. Please try again."
+    if status == 413:
+        return (
+            "PROVIDER_REQUEST_TOO_LARGE",
+            "The Genie provider rejected this conversation because the request was too large. "
+            "Try a new conversation or a shorter request.",
+        )
     if isinstance(status, int) and status >= 500:
         return (
             "PROVIDER_UNAVAILABLE",
@@ -316,13 +322,48 @@ def _begin_provider_trace(
 
 
 def _finish_provider_trace(
-    trace: dict[str, Any], *, outcome: str, error_code: str | None = None
+    trace: dict[str, Any],
+    *,
+    outcome: str,
+    error_code: str | None = None,
+    status_code: int | None = None,
 ) -> None:
     started = trace.pop("_started", time.perf_counter())
     trace["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
     trace["outcome"] = outcome
     if error_code is not None:
         trace["error_code"] = error_code
+    if status_code is not None:
+        trace["status_code"] = status_code
+
+
+def _discovery_recovery_content(traces: list[dict[str, Any]]) -> str | None:
+    """Return a grounded response when read-only discovery succeeded but synthesis failed."""
+    for trace in reversed(traces):
+        if trace.get("tool_name") not in {"search_restaurants", "get_menu"}:
+            continue
+        payload = _tool_payload(trace.get("result")) or {}
+        if payload.get("error"):
+            continue
+        candidates = _candidates_from_payload(payload)
+        if not candidates:
+            if trace.get("tool_name") == "search_restaurants" and isinstance(
+                payload.get("restaurants"), list
+            ):
+                return (
+                    "The catalogue search completed, but no eligible dishes matched "
+                    "those constraints."
+                )
+            if trace.get("tool_name") == "get_menu" and isinstance(payload.get("dishes"), list):
+                return "The menu loaded, but no dishes fit your saved restrictions."
+            continue
+        lines = [
+            "The catalogue returned these verified options, but Genie could not finish "
+            "its explanation:",
+        ]
+        lines.extend(f"- {_candidate_label(candidate)}" for candidate in candidates[:12])
+        return "\n".join(lines)
+    return None
 
 
 def _failure_content(
@@ -578,6 +619,8 @@ def _resolve_selection(content: str, history: list[ChatMessage]) -> SelectionDec
         return None
     if any(term in normalized for term in ("show my cart", "view my cart", "preview my order")):
         return None
+    if _is_discovery_request(content):
+        return None
     candidates = _latest_candidates(history)
     if not candidates:
         return None
@@ -805,6 +848,33 @@ def _deterministic_intent(
             {"message": "Which order ID would you like me to track?"},
         )
     return None
+
+
+def _is_discovery_request(content: str) -> bool:
+    normalized = _normalise_text(content)
+    if any(
+        phrase in normalized
+        for phrase in (
+            "find ",
+            "search ",
+            "recommend ",
+            "suggest ",
+            "looking for",
+            "what can i order",
+            "show me options",
+        )
+    ):
+        return True
+    # A new constrained request such as "order dosa under 500" is discovery,
+    # not a selection of an earlier candidate. Exact IDs/prices remain valid
+    # selection signals and are handled by _resolve_selection.
+    return bool(
+        re.search(
+            r"\b(?:under|below|within|budget|vegetarian|vegan|jain|eggetarian|allergen|minutes?)\b",
+            normalized,
+        )
+        and not re.search(r"\bD\d{4}\b|(?:₹|inr|rs\.?)[ ]*\d+", content, re.IGNORECASE)
+    )
 
 
 async def _persist_assistant(
@@ -1248,7 +1318,13 @@ async def _run_provider_attempt(
         raise
     except Exception as exc:
         code, _ = _classify_failure(exc)
-        _finish_provider_trace(provider_trace, outcome="failed", error_code=code)
+        status = getattr(exc, "status_code", None)
+        _finish_provider_trace(
+            provider_trace,
+            outcome="failed",
+            error_code=code,
+            status_code=status if isinstance(status, int) else None,
+        )
         raise
 
 
@@ -1388,7 +1464,14 @@ async def _run_provider_turn(
         code = execution.error_code or "PROVIDER_ERROR"
         message = execution.error_message or "The Genie provider could not complete the request."
         public_traces, cart, confirmation, order = _extract_tool_artifacts(traces)
-        content = _failure_content(message, cart=cart, confirmation=confirmation, order=order)
+        recovery = (
+            _discovery_recovery_content(traces)
+            if not _has_successful_state_change(traces)
+            else None
+        )
+        content = recovery or _failure_content(
+            message, cart=cart, confirmation=confirmation, order=order
+        )
         await _persist_turn_outcome(
             user_id=user_id,
             session_id=session_id,

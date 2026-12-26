@@ -5,20 +5,34 @@ import type { ChatMessage } from "../api/client";
 import type { ChatTrace } from "../hooks/useChat";
 import { Icon } from "./Icon";
 
+export type ProviderTrace = {
+  provider: string;
+  model: string;
+  outcome: string;
+  errorCode?: string;
+  statusCode?: number;
+  latencyMs?: number;
+  fallbackReason?: string;
+};
+
 type ChatPanelProps = {
   messages: ChatMessage[];
   traces: ChatTrace[];
+  providerTraces?: ProviderTrace[];
   loading: boolean;
   error: string;
   onSend: (content: string) => void;
 };
 
-export function ChatPanel({ messages, traces, loading, error, onSend }: ChatPanelProps) {
+export function ChatPanel({ messages, traces, providerTraces = [], loading, error, onSend }: ChatPanelProps) {
   const suggestions = ["Find a vegetarian dinner under ₹500", "Show my cart", "What can I order in under 30 minutes?"];
+  const latestProvider = providerTraces.at(-1);
+  const providerFailed = latestProvider?.outcome === "failed" || latestProvider?.outcome === "cooldown";
   return (
     <section className="card chat-panel" aria-label="Genie chat">
-      <div className="chat-header"><div className="chat-title"><span className="genie-avatar"><Icon name="spark" size={18} /></span><div><p className="eyebrow">Your food companion</p><h2>Order with confidence</h2></div></div><span className="online-state"><i /> Online</span></div>
-      <MessageList messages={messages} />
+      <div className="chat-header"><div className="chat-title"><span className="genie-avatar"><Icon name="spark" size={18} /></span><div><p className="eyebrow">Your food companion</p><h2>Order with confidence</h2></div></div><span className={`online-state ${providerFailed ? "offline" : ""}`}><i /> {providerFailed ? "Needs attention" : "Online"}</span></div>
+      {latestProvider && <div className={`provider-status ${providerFailed ? "provider-status-failed" : ""}`} role="status"><span>{providerFailed ? "Provider issue" : "Provider"}</span><strong>{latestProvider.provider} · {latestProvider.model}</strong>{latestProvider.errorCode && <small>{latestProvider.errorCode}{latestProvider.statusCode ? ` · HTTP ${latestProvider.statusCode}` : ""}</small>}{latestProvider.fallbackReason && <small>Fallback: {latestProvider.fallbackReason}</small>}</div>}
+      <MessageList messages={messages} streaming={loading} />
       <ToolTrace traces={traces} />
       {loading && <div className="streaming-state"><span className="typing-dots"><i /><i /><i /></span> Genie is checking the menu…</div>}
       {error && <p className="error form-feedback" role="alert"><Icon name="x" size={16} />{error}</p>}

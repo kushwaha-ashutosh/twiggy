@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type ChatEvent, type ChatMessage, type ChatSession, type OrderResponse, type PreviewResponse } from "../api/client";
+import type { ProviderTrace } from "../components/ChatPanel";
 
 export type ChatTrace = { toolName: string; arguments?: Record<string, unknown>; result?: unknown; durationMs?: number };
 
@@ -12,6 +13,7 @@ export function useChat(token: string | undefined, onCartChanged?: () => void | 
   const [session, setSession] = useState<ChatSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [traces, setTraces] = useState<ChatTrace[]>([]);
+  const [providerTraces, setProviderTraces] = useState<ProviderTrace[]>([]);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [order, setOrder] = useState<OrderResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,6 +40,7 @@ export function useChat(token: string | undefined, onCartChanged?: () => void | 
     setLoading(true);
     setError("");
     setTraces([]);
+    setProviderTraces([]);
     let assistant = "";
     let orderReceived = false;
     const syntheticUser: ChatMessage = {
@@ -62,6 +65,17 @@ export function useChat(token: string | undefined, onCartChanged?: () => void | 
           setTraces((current) => current.map((trace) => trace.toolName === event.data.tool_name && !trace.result
             ? { ...trace, result: event.data.result, durationMs: Number(event.data.duration_ms ?? 0) }
             : trace));
+        }
+        if (event.event === "provider") {
+          setProviderTraces((current) => [...current, {
+            provider: String(event.data.provider ?? "unknown"),
+            model: String(event.data.model ?? "unknown"),
+            outcome: String(event.data.outcome ?? "unknown"),
+            errorCode: typeof event.data.error_code === "string" ? event.data.error_code : undefined,
+            statusCode: typeof event.data.status_code === "number" ? event.data.status_code : undefined,
+            latencyMs: typeof event.data.latency_ms === "number" ? event.data.latency_ms : undefined,
+            fallbackReason: typeof event.data.fallback_reason === "string" ? event.data.fallback_reason : undefined,
+          }]);
         }
         if (shouldReconcileCartAfterChatEvent(event) && event.event !== "order") {
           onCartChanged?.();
@@ -96,5 +110,5 @@ export function useChat(token: string | undefined, onCartChanged?: () => void | 
     }
   }, [loading, onCartChanged, session, token]);
 
-  return { session, messages, traces, preview, order, loading, error, send, reload: load };
+  return { session, messages, traces, providerTraces, preview, order, loading, error, send, reload: load };
 }

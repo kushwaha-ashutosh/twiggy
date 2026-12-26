@@ -27,6 +27,11 @@ export function useCart(token: string | undefined) {
       setCart(await api.mutateCart(token, payload));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update the cart.");
+      try {
+        setCart(await api.getCart(token));
+      } catch {
+        // Keep the last known cart if reconciliation is temporarily unavailable.
+      }
     } finally {
       setLoading(false);
     }
@@ -40,6 +45,11 @@ export function useCart(token: string | undefined) {
       setCart(await api.clearCart(token));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to clear the cart.");
+      try {
+        setCart(await api.getCart(token));
+      } catch {
+        // Keep the last known cart if reconciliation is temporarily unavailable.
+      }
     } finally {
       setLoading(false);
     }
