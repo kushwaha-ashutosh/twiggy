@@ -303,3 +303,55 @@ regression passed, as did the full local backend/frontend verification below.
 The public backend health check returned HTTP 200 after the final deployment
 restart. No public deployment claim is made for the unavailable provider
 intents beyond their recorded `PROVIDER_RATE_LIMITED` responses.
+
+## Multi-provider LLM production settings
+
+The current production configuration keeps Groq as the primary provider:
+
+```text
+LLM_PROVIDER=groq
+LLM_MODEL=openai/gpt-oss-20b
+LLM_API_KEY=<Groq secret entered in the dashboard>
+LLM_BASE_URL=
+LLM_FALLBACK_ENABLED=false
+LLM_FALLBACK_PROVIDER=gemini
+LLM_FALLBACK_MODEL=<model verified for the Gemini account>
+LLM_FALLBACK_API_KEY=<Gemini secret entered in the dashboard>
+LLM_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+LLM_PROVIDER_TIMEOUT_SECONDS=15
+LLM_TURN_TIMEOUT_SECONDS=30
+LLM_PROVIDER_COOLDOWN_SECONDS=30
+```
+
+`LLM_FALLBACK_API_KEY` and the primary key are dashboard secrets only. Keep
+`LLM_FALLBACK_ENABLED=false` until the actual Gemini account has passed all
+four checks: the configured model is returned by the account's model listing,
+a bounded request is accepted within the account quota, standard function/tool
+calling works through the installed OpenAI Agents SDK and authenticated MCP
+client, and streamed output completes successfully. Google documents the
+official OpenAI-compatible URL at
+<https://ai.google.dev/gemini-api/docs/openai>; quota is project/model-specific
+and active limits are shown in AI Studio at
+<https://ai.google.dev/gemini-api/docs/rate-limits>.
+
+The implementation applies at most one fallback per turn. It honors a numeric
+or HTTP-date `Retry-After` value, otherwise uses the bounded configured
+cooldown. It falls back only for provider rate limits, timeouts, transport
+failures and retryable 5xx responses. MCP failures and validation errors are
+not replayed through another LLM. If a successful cart, preview, cancellation
+or order mutation is already present in the trace, the provider turn is never
+replayed; persisted authoritative state is returned instead.
+
+### Verification result
+
+Mocked primary-success, 429 fallback, timeout fallback, cooldown, both-provider
+failure, sanitized provider trace, no-duplicate-cart-mutation,
+no-duplicate-order-placement and mocked streamed Gemini/MCP tests passed (11
+focused tests). The full backend regression passed with 75 tests, Ruff passed,
+the frontend suite passed with 4 tests, and the production build passed.
+Live Gemini verification is currently **BLOCKED** because the local environment
+does not have `LLM_FALLBACK_API_KEY` configured. No Gemini model/quota/tool/
+streaming result is claimed and Gemini remains disabled. The original Groq
+evaluation baseline in [`evals/results.json`](./evals/results.json) was not
+rerun or overwritten; fallback-assisted results will be stored separately
+after a live Gemini verification is supplied.

@@ -223,7 +223,7 @@ export type ChatMessage = {
 export type ChatSessionDetail = ChatSession & { messages: ChatMessage[] };
 
 export type ChatEvent = {
-  event: "message" | "delta" | "tool_call" | "tool_result" | "cart" | "confirmation" | "order" | "done" | "error";
+  event: "message" | "delta" | "provider" | "tool_call" | "tool_result" | "cart" | "confirmation" | "order" | "done" | "error";
   data: Record<string, unknown>;
 };
 

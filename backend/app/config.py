@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     llm_provider: str = "groq"
     llm_model: str | None = None
     llm_api_key: SecretStr | None = None
+    llm_base_url: str | None = None
+    llm_fallback_enabled: bool = False
+    llm_fallback_provider: str = "gemini"
+    llm_fallback_model: str | None = None
+    llm_fallback_api_key: SecretStr | None = None
+    llm_fallback_base_url: str | None = None
+    llm_provider_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
+    llm_turn_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    llm_provider_cooldown_seconds: float = Field(default=30.0, ge=0, le=300)
     mcp_url: str = "http://localhost:8000/mcp"
 
     @model_validator(mode="after")
@@ -49,6 +58,15 @@ class Settings(BaseSettings):
             errors.append("LLM_MODEL is required")
         if not self.llm_api_key or not self.llm_api_key.get_secret_value():
             errors.append("LLM_API_KEY is required")
+        if self.llm_fallback_enabled:
+            if not self.llm_fallback_provider.strip():
+                errors.append("LLM_FALLBACK_PROVIDER is required when fallback is enabled")
+            if not self.llm_fallback_model:
+                errors.append("LLM_FALLBACK_MODEL is required when fallback is enabled")
+            if not self.llm_fallback_api_key or not self.llm_fallback_api_key.get_secret_value():
+                errors.append("LLM_FALLBACK_API_KEY is required when fallback is enabled")
+            if not self.llm_fallback_base_url:
+                errors.append("LLM_FALLBACK_BASE_URL is required when fallback is enabled")
         if errors:
             raise ValueError("Invalid production configuration: " + "; ".join(errors))
         return self

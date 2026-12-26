@@ -186,3 +186,42 @@ backend after a successful chat placement; it does not blindly clear client
 state or change the checkout transaction. The focused regression and full
 local regression/build checks passed. Slice 6 evaluation work stops here; no
 later slice or bonus feature was started.
+
+## Multi-provider LLM reliability
+
+The verified Groq provider remains primary:
+`LLM_PROVIDER=groq`, `LLM_MODEL=openai/gpt-oss-20b`. The provider adapter now
+uses the configured OpenAI-compatible base URL and supports a separately
+configured Gemini fallback at Google's official
+`https://generativelanguage.googleapis.com/v1beta/openai/` endpoint. Fallback
+is disabled by default with `LLM_FALLBACK_ENABLED=false` and does not change
+the business orchestration or any of the eight MCP tools.
+
+When enabled after verification, fallback is limited to one attempt per turn
+for provider 429 responses, timeouts, transport failures and retryable 5xx
+responses. `Retry-After` is honored, cooldowns prevent repeated calls to a
+rate-limited provider, and a turn is never replayed after a successful cart,
+preview, cancellation or order mutation. The authoritative persisted cart,
+confirmation and order state is returned instead.
+
+Provider traces contain only provider, model, latency, fallback reason, outcome
+and sanitized error code. API keys, bearer tokens and model reasoning remain
+server-side. The fallback settings are documented in
+[`DEPLOYMENT.md`](./DEPLOYMENT.md) and [`backend/app/config.py`](./backend/app/config.py).
+
+### Gemini verification status
+
+The local `.env` does not contain a Gemini fallback credential, so live Gemini
+model availability, account quota, tool calling and streaming compatibility are
+**BLOCKED**, as required. Mocked fallback and streamed Agents/MCP compatibility
+tests pass (11 focused tests; 75 backend tests pass in total). The original Groq baseline in [`evals/results.json`](./evals/results.json)
+was preserved; no fallback-assisted evaluation file was created without a live
+Gemini result.
+
+Before enabling fallback in production, configure the exact model accepted by
+the Gemini account and run the bounded live probe described in
+[`DEPLOYMENT.md`](./DEPLOYMENT.md). Google's documentation states that the
+OpenAI-compatible endpoint uses the base URL above and that account limits are
+project/model-specific and visible in AI Studio:
+<https://ai.google.dev/gemini-api/docs/openai> and
+<https://ai.google.dev/gemini-api/docs/rate-limits>.

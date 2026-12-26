@@ -107,6 +107,18 @@ async def _stream_turn(
             settings=get_settings(),
         )
         for trace in outcome.traces:
+            if trace.get("trace_type") == "provider":
+                yield sse_frame(
+                    "provider",
+                    {
+                        "provider": trace.get("provider"),
+                        "model": trace.get("model"),
+                        "latency_ms": trace.get("latency_ms", 0),
+                        "fallback_reason": trace.get("fallback_reason"),
+                        "outcome": trace.get("outcome"),
+                    },
+                )
+                continue
             yield sse_frame(
                 "tool_call",
                 {"tool_name": trace.get("tool_name"), "arguments": trace.get("arguments", {})},

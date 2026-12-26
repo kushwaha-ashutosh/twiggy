@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import email.utils
 import json
 import logging
 import re
+import threading
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -21,7 +24,12 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpe
 from sqlalchemy import select
 
 from app.agent.mcp_client import call_authenticated_mcp_tool
-from app.agent.provider import check_llm_provider
+from app.agent.provider import (
+    ProviderSpec,
+    check_llm_provider,
+    fallback_provider_spec,
+    primary_provider_spec,
+)
 from app.config import Settings, get_settings
 from app.db import SessionFactory
 from app.errors import AppError
@@ -62,6 +70,16 @@ _MUTATION_TOOL_NAMES = {
     "track_order",
     "cancel_order",
 }
+_STATE_CHANGING_TOOL_NAMES = {
+    "add_to_cart",
+    "remove_from_cart",
+    "update_cart",
+    "preview_order",
+    "place_order",
+    "cancel_order",
+}
+_PROVIDER_COOLDOWNS: dict[str, float] = {}
+_PROVIDER_COOLDOWN_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -88,6 +106,14 @@ class TurnOutcome:
     confirmation: dict[str, Any] | None = None
     order: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class ProviderExecution:
+    content: str | None
+    provider: ProviderSpec | None
+    error_code: str | None = None
+    error_message: str | None = None
 
 
 def _safe(value: Any) -> Any:
@@ -218,6 +244,85 @@ def _classify_failure(exc: BaseException) -> tuple[str, str]:
     if "connection" in type_name or "transport" in type_name:
         return "PROVIDER_UNAVAILABLE", "The Genie provider connection failed. Please try again."
     return "PROVIDER_ERROR", "The Genie provider could not complete the request. Please try again."
+
+
+def _retry_after_seconds(exc: BaseException) -> float | None:
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is None:
+        return None
+    value = headers.get("retry-after") or headers.get("Retry-After")
+    if not value:
+        return None
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        try:
+            retry_at = email.utils.parsedate_to_datetime(str(value))
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            seconds = retry_at.timestamp() - time.time()
+        except (TypeError, ValueError, OverflowError):
+            return None
+    if seconds < 0:
+        return 0.0
+    return min(seconds, 300.0)
+
+
+def _mark_provider_cooldown(provider: str, seconds: float) -> None:
+    if seconds <= 0:
+        return
+    with _PROVIDER_COOLDOWN_LOCK:
+        _PROVIDER_COOLDOWNS[provider] = max(
+            _PROVIDER_COOLDOWNS.get(provider, 0.0), time.monotonic() + seconds
+        )
+
+
+def _provider_cooldown_remaining(provider: str) -> float:
+    with _PROVIDER_COOLDOWN_LOCK:
+        remaining = _PROVIDER_COOLDOWNS.get(provider, 0.0) - time.monotonic()
+        if remaining <= 0:
+            _PROVIDER_COOLDOWNS.pop(provider, None)
+            return 0.0
+        return remaining
+
+
+def _has_successful_state_change(traces: list[dict[str, Any]]) -> bool:
+    for trace in traces:
+        if trace.get("tool_name") not in _STATE_CHANGING_TOOL_NAMES:
+            continue
+        payload = _tool_payload(trace.get("result")) or {}
+        if payload.get("error"):
+            continue
+        if payload.get("cart_id") or payload.get("confirmation_id") or payload.get("order_id"):
+            return True
+    return False
+
+
+def _begin_provider_trace(
+    traces: list[dict[str, Any]], provider: ProviderSpec, fallback_reason: str | None
+) -> dict[str, Any]:
+    trace = {
+        "trace_type": "provider",
+        "provider": provider.name,
+        "model": provider.model,
+        "fallback_reason": fallback_reason,
+        "outcome": "running",
+        "latency_ms": 0,
+        "_started": time.perf_counter(),
+    }
+    traces.append(trace)
+    return trace
+
+
+def _finish_provider_trace(
+    trace: dict[str, Any], *, outcome: str, error_code: str | None = None
+) -> None:
+    started = trace.pop("_started", time.perf_counter())
+    trace["latency_ms"] = round((time.perf_counter() - started) * 1000, 2)
+    trace["outcome"] = outcome
+    if error_code is not None:
+        trace["error_code"] = error_code
 
 
 def _failure_content(
@@ -1049,31 +1154,17 @@ async def _direct_approval(
     )
 
 
-async def _run_provider_turn(
+async def _run_provider_attempt(
     *,
-    user_id: UUID,
-    session_id: UUID,
+    provider: ProviderSpec,
+    fallback_reason: str | None,
     token: str,
     history: list[ChatMessage],
     profile: dict[str, Any],
     settings: Settings,
-) -> TurnOutcome:
-    provider = check_llm_provider(settings)
-    if provider.status != "READY":
-        content = "The Genie provider is unavailable right now. Please try again later."
-        await _persist_turn_outcome(
-            user_id=user_id,
-            session_id=session_id,
-            content=content,
-            traces=[],
-            confirmation=None,
-        )
-        return TurnOutcome(
-            content=content,
-            error={"code": "LLM_UNAVAILABLE", "message": content, "retryable": True},
-        )
-
-    traces: list[dict[str, Any]] = []
+    traces: list[dict[str, Any]],
+) -> str:
+    provider_trace = _begin_provider_trace(traces, provider, fallback_reason)
     async def filter_tool(_, tool) -> bool:
         # Trusted approval is handled by _direct_approval, never by the model.
         return tool.name != "place_order"
@@ -1083,9 +1174,9 @@ async def _run_provider_turn(
         params={
             "url": settings.mcp_url,
             "headers": {"Authorization": f"Bearer {token}"},
-            "timeout": 15,
+            "timeout": settings.llm_provider_timeout_seconds,
         },
-        client_session_timeout_seconds=15,
+        client_session_timeout_seconds=settings.llm_provider_timeout_seconds,
         use_structured_content=True,
         max_retry_attempts=0,
         tool_filter=filter_tool,
@@ -1116,14 +1207,13 @@ async def _run_provider_turn(
     prompt = "\n".join(prompt_lines)
 
     try:
-        api_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
         client = AsyncOpenAI(
-            api_key=api_key,
-            base_url="https://api.groq.com/openai/v1",
-            timeout=15.0,
+            api_key=provider.api_key,
+            base_url=provider.base_url,
+            timeout=settings.llm_provider_timeout_seconds,
             max_retries=0,
         )
-        model = OpenAIChatCompletionsModel(model=settings.llm_model, openai_client=client)
+        model = OpenAIChatCompletionsModel(model=provider.model, openai_client=client)
         agent = Agent(
             name="Twiggy Genie",
             instructions=" ".join(prompt_lines[:4]),
@@ -1151,34 +1241,154 @@ async def _run_provider_turn(
                         _trace_tool_call(traces, item.tool_name or "unknown", arguments)
                     elif event.name == "tool_output" and isinstance(item, ToolCallOutputItem):
                         _trace_tool_result(traces, item.output)
-            content = _append_candidate_ids(
-                str(result.final_output or "I could not complete that request."),
-                traces,
-            )
-            request_content = next(
-                (message.content for message in reversed(history) if message.role == ChatRole.USER),
-                "",
-            )
-            content = _apply_high_value_guard(content, request_content, traces)
+        _finish_provider_trace(provider_trace, outcome="success")
+        return str(result.final_output or "I could not complete that request.")
     except asyncio.CancelledError:
+        _finish_provider_trace(provider_trace, outcome="cancelled")
         raise
     except Exception as exc:
-        code, message = _classify_failure(exc)
-        status = getattr(exc, "status_code", None)
-        logger.warning(
-            "genie turn failed type=%s status=%s code=%s",
-            type(exc).__name__,
-            status if isinstance(status, int) else "none",
-            code,
-            exc_info=False,
+        code, _ = _classify_failure(exc)
+        _finish_provider_trace(provider_trace, outcome="failed", error_code=code)
+        raise
+
+
+async def _run_provider_with_fallback(
+    *,
+    providers: list[ProviderSpec],
+    traces: list[dict[str, Any]],
+    settings: Settings,
+    run_attempt: Callable[..., Awaitable[str]],
+    token: str,
+    history: list[ChatMessage],
+    profile: dict[str, Any],
+) -> ProviderExecution:
+    if not providers:
+        return ProviderExecution(
+            content=None,
+            provider=None,
+            error_code="PROVIDER_UNAVAILABLE",
+            error_message="No configured LLM provider is available right now.",
         )
+
+    deadline = time.monotonic() + settings.llm_turn_timeout_seconds
+    fallback_reason: str | None = None
+    for index, provider in enumerate(providers[:2]):
+        cooldown = _provider_cooldown_remaining(provider.name)
+        if cooldown > 0:
+            trace = _begin_provider_trace(traces, provider, f"{provider.name}:cooldown")
+            _finish_provider_trace(trace, outcome="cooldown", error_code="PROVIDER_RATE_LIMITED")
+            fallback_reason = f"{provider.name}:cooldown"
+            continue
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return ProviderExecution(
+                content=None,
+                provider=provider,
+                error_code="PROVIDER_TIMEOUT",
+                error_message="The Genie provider timed out. Please try again.",
+            )
+        try:
+            content = await asyncio.wait_for(
+                run_attempt(
+                    provider=provider,
+                    fallback_reason=fallback_reason,
+                    token=token,
+                    history=history,
+                    profile=profile,
+                    settings=settings,
+                    traces=traces,
+                ),
+                timeout=remaining,
+            )
+            return ProviderExecution(content=content, provider=provider)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            code, message = _classify_failure(exc)
+            status = getattr(exc, "status_code", None)
+            logger.warning(
+                "genie provider failed provider=%s model=%s type=%s status=%s code=%s",
+                provider.name,
+                provider.model,
+                type(exc).__name__,
+                status if isinstance(status, int) else "none",
+                code,
+                exc_info=False,
+            )
+            if code in {"PROVIDER_RATE_LIMITED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE"}:
+                cooldown = _retry_after_seconds(exc)
+                _mark_provider_cooldown(
+                    provider.name,
+                    cooldown if cooldown is not None else settings.llm_provider_cooldown_seconds,
+                )
+            if (
+                index == 0
+                and code in {"PROVIDER_RATE_LIMITED", "PROVIDER_TIMEOUT", "PROVIDER_UNAVAILABLE"}
+                and not _has_successful_state_change(traces)
+                and len(providers) > 1
+            ):
+                fallback_reason = f"{provider.name}:{code}"
+                continue
+            return ProviderExecution(
+                content=None,
+                provider=provider,
+                error_code=code,
+                error_message=message,
+            )
+
+    return ProviderExecution(
+        content=None,
+        provider=providers[-1],
+        error_code="PROVIDER_RATE_LIMITED",
+        error_message="The configured Genie providers are cooling down. Please try again shortly.",
+    )
+
+
+async def _run_provider_turn(
+    *,
+    user_id: UUID,
+    session_id: UUID,
+    token: str,
+    history: list[ChatMessage],
+    profile: dict[str, Any],
+    settings: Settings,
+) -> TurnOutcome:
+    provider = check_llm_provider(settings)
+    if provider.status != "READY":
+        content = "The Genie provider is unavailable right now. Please try again later."
+        await _persist_turn_outcome(
+            user_id=user_id,
+            session_id=session_id,
+            content=content,
+            traces=[],
+            confirmation=None,
+        )
+        return TurnOutcome(
+            content=content,
+            error={"code": "LLM_UNAVAILABLE", "message": content, "retryable": True},
+        )
+
+    traces: list[dict[str, Any]] = []
+    primary = primary_provider_spec(settings)
+    fallback = fallback_provider_spec(settings)
+    providers = [item for item in (primary, fallback) if item is not None]
+    if len(providers) == 2 and providers[0].name == providers[1].name:
+        providers = providers[:1]
+    execution = await _run_provider_with_fallback(
+        providers=providers,
+        traces=traces,
+        settings=settings,
+        run_attempt=_run_provider_attempt,
+        token=token,
+        history=history,
+        profile=profile,
+    )
+    if execution.content is None:
+        code = execution.error_code or "PROVIDER_ERROR"
+        message = execution.error_message or "The Genie provider could not complete the request."
         public_traces, cart, confirmation, order = _extract_tool_artifacts(traces)
-        content = _failure_content(
-            message,
-            cart=cart,
-            confirmation=confirmation,
-            order=order,
-        )
+        content = _failure_content(message, cart=cart, confirmation=confirmation, order=order)
         await _persist_turn_outcome(
             user_id=user_id,
             session_id=session_id,
@@ -1195,6 +1405,12 @@ async def _run_provider_turn(
             error={"code": code, "message": content, "retryable": True},
         )
 
+    content = _append_candidate_ids(execution.content, traces)
+    request_content = next(
+        (message.content for message in reversed(history) if message.role == ChatRole.USER),
+        "",
+    )
+    content = _apply_high_value_guard(content, request_content, traces)
     public_traces, cart, confirmation, order = _extract_tool_artifacts(traces)
     await _persist_turn_outcome(
         user_id=user_id,

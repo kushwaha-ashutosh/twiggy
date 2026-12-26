@@ -6,7 +6,7 @@ from agents import Agent, OpenAIChatCompletionsModel, Runner
 from agents.mcp import MCPServerStreamableHttp
 from openai import AsyncOpenAI
 
-from app.agent.provider import ProviderCheck, check_llm_provider
+from app.agent.provider import ProviderCheck, check_llm_provider, primary_provider_spec
 from app.config import Settings, get_settings
 
 
@@ -32,6 +32,14 @@ async def run_basic_genie(
             mcp_tools=(),
             reason=provider.reason,
         )
+    provider_spec = primary_provider_spec(current)
+    if provider_spec is None:
+        return BasicGenieResult(
+            status="BLOCKED",
+            provider=provider,
+            mcp_tools=(),
+            reason="The configured provider is incomplete.",
+        )
     mcp_server = MCPServerStreamableHttp(
         name="twiggy-discovery",
         params={
@@ -44,12 +52,12 @@ async def run_basic_genie(
     )
     async with mcp_server:
         tools = tuple(tool.name for tool in await mcp_server.list_tools())
-        api_key = current.llm_api_key.get_secret_value()  # never log or return this value
+        api_key = provider_spec.api_key  # never log or return this value
         client = AsyncOpenAI(
             api_key=api_key,
-            base_url="https://api.groq.com/openai/v1",
+            base_url=provider_spec.base_url,
         )
-        model = OpenAIChatCompletionsModel(model=current.llm_model, openai_client=client)
+        model = OpenAIChatCompletionsModel(model=provider_spec.model, openai_client=client)
         agent = Agent(
             name="Twiggy Genie",
             instructions=(
