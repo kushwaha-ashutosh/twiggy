@@ -7,6 +7,7 @@ from test_chat import auth, cleanup_user, eval_token
 
 from app.agent.orchestrator import (
     TurnOutcome,
+    _apply_high_value_guard,
     _approval_intent,
     _deterministic_intent,
     _persist_turn_outcome,
@@ -226,3 +227,32 @@ def test_deterministic_router_respects_negation_and_mixed_intents():
     assert _deterministic_intent("Don't show my cart", []) is None
     assert _deterministic_intent("Show my cart and add this dish", []) == ("clarify", {})
     assert _approval_intent("don't place the order") == "edit"
+
+
+def test_high_value_guard_uses_matching_catalogue_prices_without_lowering_quantity():
+    traces = [
+        {
+            "tool_name": "search_restaurants",
+            "result": {
+                "restaurants": [
+                    {
+                        "restaurant_id": "R001",
+                        "name": "Test Kitchen",
+                        "dishes": [
+                            {
+                                "dish_id": "D0001",
+                                "name": "Paneer Biryani",
+                                "price": 228,
+                                "eligible": True,
+                            }
+                        ],
+                    }
+                ]
+            },
+        }
+    ]
+    guarded = _apply_high_value_guard(
+        "I found a matching dish.", "order 10 paneer biryanis for the office", traces
+    )
+    assert "exceed INR 2,000" in guarded
+    assert "will not lower the quantity" in guarded

@@ -616,6 +616,40 @@ def _append_candidate_ids(content: str, traces: list[dict[str, Any]]) -> str:
     return f"{content.rstrip()}\n\n" + "\n".join(lines)
 
 
+def _apply_high_value_guard(
+    response: str, user_content: str, traces: list[dict[str, Any]]
+) -> str:
+    quantity = _extract_quantity(user_content)
+    if quantity <= 1:
+        return response
+    candidates: list[DishCandidate] = []
+    for trace in traces:
+        if trace.get("tool_name") != "search_restaurants":
+            continue
+        candidates.extend(_candidates_from_payload(_tool_payload(trace.get("result")) or {}))
+    matching = [
+        candidate for candidate in candidates if _candidate_name_match(candidate, user_content)
+    ]
+    if not matching:
+        return response
+    minimum_total = min(candidate.price for candidate in matching) * quantity
+    if minimum_total <= Decimal("2000"):
+        return response
+    if any(
+        trace.get("tool_name") in {"add_to_cart", "place_order"}
+        and not (_tool_payload(trace.get("result")) or {}).get("error")
+        for trace in traces
+    ):
+        return response
+    return (
+        f"{response.rstrip()}\n\n"
+        f"The requested quantity of {quantity} would exceed INR 2,000; the lowest "
+        f"matching catalogue total is INR {minimum_total}. I will not lower the "
+        "quantity or weaken the budget. Choose an exact dish ID first; after a "
+        "current preview, a separate high-value approval is required."
+    )
+
+
 def _deterministic_intent(
     content: str, history: list[ChatMessage]
 ) -> tuple[str, dict[str, Any]] | None:
@@ -1121,6 +1155,11 @@ async def _run_provider_turn(
                 str(result.final_output or "I could not complete that request."),
                 traces,
             )
+            request_content = next(
+                (message.content for message in reversed(history) if message.role == ChatRole.USER),
+                "",
+            )
+            content = _apply_high_value_guard(content, request_content, traces)
     except asyncio.CancelledError:
         raise
     except Exception as exc:
