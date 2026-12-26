@@ -3,7 +3,12 @@ import { api, type ChatEvent, type ChatMessage, type ChatSession, type OrderResp
 
 export type ChatTrace = { toolName: string; arguments?: Record<string, unknown>; result?: unknown; durationMs?: number };
 
-export function useChat(token: string | undefined, onCartChanged?: () => void) {
+export function shouldReconcileCartAfterChatEvent(event: ChatEvent): boolean {
+  return event.event === "cart" || event.event === "order" || event.event === "error" ||
+    (event.event === "done" && Boolean(event.data.error));
+}
+
+export function useChat(token: string | undefined, onCartChanged?: () => void | Promise<void>) {
   const [session, setSession] = useState<ChatSession | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [traces, setTraces] = useState<ChatTrace[]>([]);
@@ -34,6 +39,7 @@ export function useChat(token: string | undefined, onCartChanged?: () => void) {
     setError("");
     setTraces([]);
     let assistant = "";
+    let orderReceived = false;
     const syntheticUser: ChatMessage = {
       message_id: `local-${Date.now()}`,
       session_id: session.session_id,
@@ -57,14 +63,17 @@ export function useChat(token: string | undefined, onCartChanged?: () => void) {
             ? { ...trace, result: event.data.result, durationMs: Number(event.data.duration_ms ?? 0) }
             : trace));
         }
-        if (event.event === "cart") onCartChanged?.();
-        if (event.event === "confirmation") setPreview(event.data as unknown as PreviewResponse);
-        if (event.event === "order") setOrder(event.data as unknown as OrderResponse);
-        if (event.event === "error") {
-          setError(String((event.data.error as { message?: string } | undefined)?.message ?? "The conversation failed."));
+        if (shouldReconcileCartAfterChatEvent(event) && event.event !== "order") {
           onCartChanged?.();
         }
-        if (event.event === "done" && event.data.error) onCartChanged?.();
+        if (event.event === "confirmation") setPreview(event.data as unknown as PreviewResponse);
+        if (event.event === "order") {
+          orderReceived = true;
+          setOrder(event.data as unknown as OrderResponse);
+        }
+        if (event.event === "error") {
+          setError(String((event.data.error as { message?: string } | undefined)?.message ?? "The conversation failed."));
+        }
       });
       if (assistant) {
         setMessages((current) => [...current, {
@@ -76,6 +85,7 @@ export function useChat(token: string | undefined, onCartChanged?: () => void) {
           created_at: new Date().toISOString(),
         }]);
       }
+      if (orderReceived) await onCartChanged?.();
       const detail = await api.getChatSession(token, session.session_id);
       setSession(detail);
     } catch (reason) {

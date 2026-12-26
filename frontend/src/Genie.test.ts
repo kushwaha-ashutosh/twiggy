@@ -3,6 +3,7 @@ import { api, type CartResponse, type PreviewResponse } from "./api/client";
 import { CartPanel } from "./components/CartPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { OrderPreview } from "./components/OrderPreview";
+import { shouldReconcileCartAfterChatEvent } from "./hooks/useChat";
 
 const preview: PreviewResponse = {
   confirmation_id: "confirmation-1",
@@ -91,5 +92,12 @@ describe("Genie frontend contracts", () => {
     });
     expect(events).toEqual(["tool_call", "tool_result", "done"]);
     vi.unstubAllGlobals();
+  });
+
+  it("reconciles the cart after a successful chat order event", () => {
+    expect(shouldReconcileCartAfterChatEvent({ event: "order", data: { order_id: "order-1" } })).toBe(true);
+    expect(shouldReconcileCartAfterChatEvent({ event: "cart", data: { items: [] } })).toBe(true);
+    expect(shouldReconcileCartAfterChatEvent({ event: "tool_result", data: { tool_name: "place_order" } })).toBe(false);
+    expect(shouldReconcileCartAfterChatEvent({ event: "done", data: { status: "complete" } })).toBe(false);
   });
 });
